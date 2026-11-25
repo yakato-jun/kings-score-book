@@ -96,6 +96,12 @@ function onBoard(r: Runners, id: string): boolean {
   return r.first === id || r.second === id || r.third === id;
 }
 
+/** 打席中の出来事(盗塁・暴投など)を1つずつ適用した、それぞれの直後の塁状態。表示用(出来事のあとの状況を出す) */
+export function duringRunners(before: Runners, pa: PlateAppearance): Runners[] {
+  let r = applyPinch(before, pa);
+  return (pa.baserunning_during ?? []).map((ev) => (r = applyMoves(r, ev.runners ?? [])));
+}
+
 /**
  * 1打席後の塁状態を「結果」から導出する(=エンジンが構造を所有)。
  *  - 打者は結果に応じて塁へ(H1/BB/HBP/E/FC/CI→一塁, H2→二塁, H3→三塁, HR→生還)。

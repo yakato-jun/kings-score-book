@@ -8,6 +8,7 @@ import {
   paAnchor,
   halfInnings,
   duringLines,
+  paSteps,
 } from "../textlog";
 import { pa, doc } from "./fixtures";
 
@@ -105,5 +106,31 @@ describe("半イニング集計", () => {
     const top = hs[0];
     expect([top.kingsOffense, top.hits, top.walks, top.runs]).toEqual([true, 2, 1, 2]);
     expect(hs[1].kingsOffense).toBe(false);
+  });
+});
+
+describe("打席の経過(出来事ごとの、そのあとの状況)", () => {
+  const nameOf = (s: string) => s;
+  it("失策で2者生還・打者三塁 → 打席のあとは、アウト数そのまま・三塁", () => {
+    const p = pa({ batter_id: "o8", result: "E", baserunning_after: [
+      { runner_id: "o5", from: "3", to: "home" }, { runner_id: "o6", from: "2", to: "home" }, { runner_id: "o8", from: null, to: "3" },
+    ] });
+    const s = paSteps({ outs: 1, runners: { first: null, second: "o6", third: "o5" } }, p, nameOf);
+    expect(s.during).toEqual([]);
+    expect(s.after).toEqual({ outs: 1, runners: { first: null, second: null, third: "o8" } });
+  });
+  it("打席中の出来事は1件ずつ、直後の状況を持つ。アウトになった出来事には累計アウトを付す", () => {
+    const p = pa({ batter_id: "o9", result: "K", baserunning_during: [
+      { event: "SB", runners: [{ runner_id: "a", from: "1", to: "2" }] },
+      { event: "PO", runners: [{ runner_id: "b", from: "3", to: "out" }] },
+    ] });
+    const s = paSteps({ outs: 1, runners: { first: "a", second: null, third: "b" } }, p, nameOf);
+    expect(s.during.map((d) => d.after)).toEqual([
+      { outs: 1, runners: { first: null, second: "a", third: "b" } },
+      { outs: 2, runners: { first: null, second: "a", third: null } },
+    ]);
+    expect(s.during[0].line).not.toMatch(/アウト$/);
+    expect(s.during[1].line).toMatch(/牽制死.* 2アウト$/);
+    expect(s.after.outs).toBe(3);
   });
 });

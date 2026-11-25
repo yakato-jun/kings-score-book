@@ -3,7 +3,7 @@ import type { GameDoc, PlateAppearance, Half, Runners, LineupSnapshot } from "./
 import { outsMade } from "./agg";
 import { paResultLabel, POS_ABBR } from "./lineup";
 import { unresolvedUnclear } from "./ops/validate";
-import { derivePAStates } from "./ops/gamestate";
+import { derivePAStates, duringRunners, foldRunners } from "./ops/gamestate";
 
 const OUTS = ["無死", "一死", "二死"];
 export function outsLabel(o: number): string {
@@ -63,6 +63,27 @@ export function duringLines(pa: PlateAppearance, nameOf: (id: string) => string)
     });
     return moves.length ? `＜${label}＞ ${moves.join("、")}` : `＜${label}＞`;
   });
+}
+
+/** ある時点の状況(アウト数と塁) */
+export interface Situation { outs: number; runners: Runners }
+
+/**
+ * 1打席の経過を、出来事ごとの「そのあとの状況」つきで返す。start は打席開始時の状況(導出値)。
+ *  - during: 打席中の出来事。1件ごとに表示文(アウトになったら累計アウトを付す)と、その直後の状況
+ *  - after: 打席が終わったあとの状況
+ * 状況を打者の行に付けず、プレーとプレーの間に1回ずつ出すために使う(いつの状況かを読み違えない)。
+ */
+export function paSteps(start: Situation, pa: PlateAppearance, nameOf: (id: string) => string): { during: { line: string; after: Situation }[]; after: Situation } {
+  const lines = duringLines(pa, nameOf);
+  const boards = duringRunners(start.runners, pa);
+  let outs = start.outs;
+  const during = (pa.baserunning_during ?? []).map((ev, i) => {
+    const made = (ev.runners ?? []).filter((m) => m.to === "out").length;
+    outs += made;
+    return { line: made > 0 ? `${lines[i]} ${outs}アウト` : lines[i], after: { outs, runners: boards[i] } };
+  });
+  return { during, after: { outs: start.outs + outsMade(pa), runners: foldRunners(start.runners, pa) } };
 }
 
 /**

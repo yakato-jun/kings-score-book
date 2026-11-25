@@ -1,11 +1,24 @@
 // テキスト速報(試合前情報＋半イニングごとの経過)。GameDoc から描く表示部品。
+// 状況(アウト数と塁)は打者の行に付けず、プレーとプレーの間に独立した行で出す(その時点の状況が1回ずつ並ぶ)。
 // DB は読まない。打席ごとの操作(修正リンク・要確認の解決など)は呼び出し側が差し込む。
-import type { ReactNode } from "react";
-import { halfInnings, situationLabel, playLine, batterLabel, paAnchor, duringLines, annotationLines, lineupChangeLine } from "@/lib/textlog";
+import { Fragment, type ReactNode } from "react";
+import { halfInnings, situationLabel, playLine, batterLabel, paAnchor, paSteps, annotationLines, lineupChangeLine, type Situation } from "@/lib/textlog";
 import { POS_ABBR } from "@/lib/lineup";
 import { BaseDiamond } from "@/components/BaseDiamond";
 import { derivePAStates } from "@/lib/ops/gamestate";
 import type { GameDoc, PlateAppearance } from "@/lib/types/v2";
+
+/** 状況の行(塁の絵を行頭の目印に、アウト数と塁の言葉。score があれば、その時点の得点「先攻 - 後攻」を札で添える)。sub は打席中の出来事のあと(字下げ) */
+function StateRow({ sit, score, sub }: { sit: Situation; score: string | null; sub?: boolean }) {
+  const label = situationLabel(sit.outs, sit.runners);
+  return (
+    <div className={sub ? "pbp-state sub" : "pbp-state"}>
+      <BaseDiamond first={!!sit.runners.first} second={!!sit.runners.second} third={!!sit.runners.third} outs={sit.outs} label={label} />
+      <span className="pbp-state-label">{label}</span>
+      {score && <span className="pbp-score">{score}</span>}
+    </div>
+  );
+}
 
 export function PlayByPlay({ doc, nameOf, paTools, unclearTools }: {
   doc: GameDoc;
@@ -35,8 +48,10 @@ export function PlayByPlay({ doc, nameOf, paTools, unclearTools }: {
   let topRuns = 0;
   let botRuns = 0;
   const runLines = new Map<(typeof halves)[number]["pas"][number], string>();
+  const scoreBefore = new Map<(typeof halves)[number]["pas"][number], { top: number; bot: number }>(); // 各打席の前の得点(状況の行に出す)
   for (const hh of halves) {
     for (const pa of hh.pas) {
+      scoreBefore.set(pa, { top: topRuns, bot: botRuns });
       const n = pa.runs?.length ?? 0;
       if (n === 0) continue;
       if (hh.half === "top") topRuns += n; else botRuns += n;
@@ -87,6 +102,9 @@ export function PlayByPlay({ doc, nameOf, paTools, unclearTools }: {
         // この半イニングの交代/守備変更を「どの打席の前か(before_order)」で打席列に差し込む
         const evs = [...(changeEvents.get(`${h.inning}-${h.half}`) ?? [])].sort((a, b) => a.before - b.before);
         let evIdx = 0;
+        // 得点の札は、回の最初の行と、得点が変わった直後の行にだけ出す(変わらない数字を毎行くり返さない)
+        let shownScore: string | null = null;
+        const scoreIfChanged = (sc: string) => (sc === shownScore ? null : (shownScore = sc));
         const rows: ({ kind: "pa"; pa: (typeof h.pas)[number] } | { kind: "chg"; line: string })[] = [];
         for (const pa of h.pas) {
           const ord = states.get(pa)?.order ?? pa.order;
@@ -105,34 +123,42 @@ export function PlayByPlay({ doc, nameOf, paTools, unclearTools }: {
               );
               const pa = row.pa;
               const st = states.get(pa) ?? { outs: pa.outs ?? 0, runners: { first: null, second: null, third: null }, order: pa.order }; // 走者は導出が正本(保存走者スナップは§9で廃止)
-              const sit = situationLabel(st.outs, st.runners);
+              const steps = paSteps(st, pa, nameOf);
+              const isLast = pa === h.pas[h.pas.length - 1];
+              // その時点の得点。攻撃側に、この打席でそこまでに入った点を足す(打席中の出来事は生還の数、打席のあとは得点の件数)
+              const sb = scoreBefore.get(pa) ?? { top: 0, bot: 0 };
+              const scoreAt = (add: number) => (h.half === "top" ? `${sb.top + add} - ${sb.bot}` : `${sb.top} - ${sb.bot + add}`);
+              let duringHome = 0;
+              const duringScores = (pa.baserunning_during ?? []).map((ev) => scoreAt((duringHome += (ev.runners ?? []).filter((m) => m.to === "home").length)));
               return (
-                <div className="pbp-pa" id={paAnchor(pa.inning, pa.half, st.order)} key={st.order}>
-                  <div>
-                    <span className="pbp-num">{st.order}：</span>
-                    <span className="pbp-batter">{batterLabel(pa, nameOf)}</span>
-                    <span className="pbp-sit">{sit}</span>
-                    <BaseDiamond
-                      first={!!st.runners.first}
-                      second={!!st.runners.second}
-                      third={!!st.runners.third}
-                      outs={st.outs}
-                      label={sit}
-                    />
-                    {paTools?.(pa, st.order)}
-                  </div>
-                  {duringLines(pa, nameOf).map((d, k) => (
-                    <div className="pbp-during" key={k}>{d}</div>
-                  ))}
-                  <div className="pbp-play">{playLine(pa, st.outs)}</div>
-                  {runLines.has(pa) && <div className="pbp-runs">⚾ {runLines.get(pa)}</div>}
-                  {annotationLines(pa).map((a, k) => (
-                    <div className={`pbp-anno ${a.kind}`} key={k}>
-                      ※ {a.text}
-                      {a.kind === "unclear" && unclearTools?.(pa, st.order, a.rule)}
+                <Fragment key={st.order}>
+                  {/* この打席の前の状況 */}
+                  <StateRow sit={st} score={scoreIfChanged(scoreAt(0))} />
+                  <div className="pbp-pa" id={paAnchor(pa.inning, pa.half, st.order)}>
+                    <div>
+                      <span className="pbp-num">{st.order}：</span>
+                      <span className="pbp-batter">{batterLabel(pa, nameOf)}</span>
+                      {paTools?.(pa, st.order)}
                     </div>
-                  ))}
-                </div>
+                    {/* 打席中の出来事は字下げし、そのあとの状況を続ける */}
+                    {steps.during.map((d, k) => (
+                      <Fragment key={k}>
+                        <div className="pbp-during">{d.line}</div>
+                        {d.after.outs < 3 && <StateRow sit={d.after} score={scoreIfChanged(duringScores[k])} sub />}
+                      </Fragment>
+                    ))}
+                    <div className="pbp-play">{playLine(pa, st.outs)}</div>
+                    {runLines.has(pa) && <div className="pbp-runs">⚾ {runLines.get(pa)}</div>}
+                    {annotationLines(pa).map((a, k) => (
+                      <div className={`pbp-anno ${a.kind}`} key={k}>
+                        ※ {a.text}
+                        {a.kind === "unclear" && unclearTools?.(pa, st.order, a.rule)}
+                      </div>
+                    ))}
+                  </div>
+                  {/* 最後の打席のあとの状況(次の打席がまだ無い)。3アウトなら出さない */}
+                  {isLast && steps.after.outs < 3 && <StateRow sit={steps.after} score={scoreIfChanged(scoreAt(pa.runs?.length ?? 0))} />}
+                </Fragment>
               );
             })}
             <p className="pbp-sum">

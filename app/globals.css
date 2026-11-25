@@ -64,7 +64,14 @@ h2.ih { font-size: 1rem; margin: 1.5rem 0 0.5rem; padding-bottom: 0.25rem; borde
 .pbp-pa:target { background: #fef9c3; border-radius: 4px; }
 .pbp-num { display: inline-block; min-width: 1.8em; color: #9ca3af; }
 .pbp-batter { font-weight: 600; }
-.pbp-sit { color: #6b7280; font-size: 0.85rem; margin-left: 0.5rem; }
+/* 状況の行(アウト数と塁)。プレーとプレーの間に置く帯。.sub は打席中の出来事のあと(字下げ) */
+.pbp-state { display: flex; align-items: center; padding: 0.2rem 0.5rem; background: #f9fafb; border-bottom: 1px solid #eee; color: #4b5563; font-size: 0.85rem; }
+/* 塁の絵は行頭の目印。言葉の幅をそろえ、得点が行ごとにずれないようにする(最長は「無死走者なし」の6文字) */
+.pbp-state .diamond { margin-left: 0; top: 0; }
+.pbp-state-label { min-width: 6.2em; margin-left: 0.5rem; }
+/* 得点は札の形にして、状況の言葉と別の情報だと分かるようにする */
+.pbp-score { margin-left: 0.5rem; padding: 0 0.5em; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #374151; white-space: nowrap; }
+.pbp-state.sub { margin: 0.2rem 0 0.2rem 1.8em; border: 0; border-radius: 4px; }
 .diamond { vertical-align: middle; margin-left: 0.45rem; position: relative; top: -1px; }
 .pbp-during { margin: 0.15rem 0 0 1.8em; color: #6b7280; font-size: 0.9em; }
 /* 選手交代・守備変更の差し込み行(テキスト速報)。打席と区別が付く控えめな帯 */
