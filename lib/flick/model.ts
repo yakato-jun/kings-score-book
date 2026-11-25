@@ -3,6 +3,7 @@
 // 打者・走者のIDは GameDoc の参加者ID(自軍)/ "o{打順}"(相手) を使う。盤面は保存せず、打席の並びから導出する(lib/flick/derive)。
 import type { PlateAppearance, ResultCode, Half, BaserunMove, BaserunDuring, FieldingOut, Runners } from "../types/v2";
 import { deriveRuns } from "../ops/gamestate";
+import { isDroppedK } from "../agg";
 
 export type Base = "1" | "2" | "3";
 export type Dest = "stay" | "1" | "2" | "3" | "home" | "out";
@@ -324,7 +325,8 @@ export function paToDraft(pa: PlateAppearance, board: Board): Draft {
     : pa.result === "BB" || pa.result === "HBP" ? pa.result
     : pa.result === "SH" ? "SH"
     : "ground";
-  const d = emptyDraft(kind, f?.hit_to ?? null, { droppedK: !!pa.dropped_third_strike, intentional: !!pa.intentional });
+  // 振り逃げは、印が無くても記録の形(三振の打者が塁に進んだ)から判断する(AI集計の記録には印が無い)
+  const d = emptyDraft(kind, f?.hit_to ?? null, { droppedK: !!pa.dropped_third_strike || isDroppedK(pa), intentional: !!pa.intentional });
   d.result = pa.result === "SF" || pa.result === "FC" || pa.result === "E" ? "OUT" : pa.result;
   d.hitType = (f?.hit_type === "G" || f?.hit_type === "L" ? f.hit_type : f?.hit_type ? "F" : null);
   d.foul = pa.note === "ファウルフライ";

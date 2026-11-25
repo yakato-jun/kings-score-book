@@ -76,3 +76,14 @@ it("AI集計へのノートには、振り逃げと原因を書く", () => {
   const note = flickNote(base, core, (id) => id);
   expect(note).toContain("三振（振り逃げ）。打者は一塁へ（暴投）");
 });
+
+it("AI集計の記録(印なし・三振の打者が一塁へ)をフリックで開くと、振り逃げとして開き、ノートも振り逃げと書く", () => {
+  const board = { inning: 3, half: "bottom", order: 2, slot: 7, batter: "m9", outs: 1, runners: { "1": null, "2": null, "3": null } } as Board;
+  const ai = pa({ inning: 3, half: "bottom", order: 2, batter_id: "m9", result: "K", baserunning_after: [{ runner_id: "m9", from: null, to: "1", reason: "振り逃げ" }] });
+  const d = paToDraft(ai, board);
+  expect(d.droppedK).toBe(true);
+  expect(d.droppedBy).toBe(null);
+  const back = buildPA(board, { ownHalf: "bottom" }, d, []);
+  expect(back.dropped_third_strike).toBe(true);
+  expect(outsMade(back)).toBe(0);
+});
