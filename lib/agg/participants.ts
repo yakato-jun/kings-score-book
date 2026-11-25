@@ -10,7 +10,7 @@ import { normPos, normPosSeq, inferGroundOutSeq, outCredits } from "@/lib/fieldi
 import type { GameDoc, Half, PlateAppearance, ParticipantLink, ResultCode, DirectBatting, DirectPitching, DirectFielding } from "@/lib/types/v2";
 import type { BattingLine, PitchingLine, FieldingLine, AttendanceLine, GameBox, SeasonBox } from "./types";
 import { resolveEr } from "./types";
-import { outsMade, effectiveSnapshot, posMap } from "./index";
+import { outsMade, effectiveSnapshot, posMap, isDroppedK, droppedKCause } from "./index";
 import { deriveResponsiblePitchers } from "@/lib/ops/gamestate";
 
 const COUNTS_AB = new Set<ResultCode>(["H", "H1", "H2", "H3", "HR", "OUT", "K", "FC", "E"]);
@@ -150,6 +150,7 @@ export function aggregateGameP(doc: GameDoc): GameBox {
         for (const bd of pa.baserunning_during ?? []) {
           if (bd.event === "WP") p.wp += 1;
         }
+        if (droppedKCause(pa) === "WP") p.wp += 1; // 暴投での振り逃げ
       }
       // 失点/自責は責任投手へ([§10.6] read時共有導出: 手動override>保存値>出塁時投手(reach)>当該投手(facing))
       const paResp = respMap.get(pa);
@@ -169,7 +170,7 @@ export function aggregateGameP(doc: GameDoc): GameBox {
       // 守備
       const fl = pa.fielding;
       const hasFieldOuts = !!(fl && fl.outs && fl.outs.length);
-      if (pa.result === "K" && !pa.dropped_third_strike && !hasFieldOuts) {
+      if (pa.result === "K" && !isDroppedK(pa) && !hasFieldOuts) {
         const c = pm.get("2");
         if (c) fget(fielding, resolve(c)).po += 1;
       }

@@ -82,6 +82,29 @@ const BATTER_OUT = new Set<ResultCode>(["OUT", "SF", "SH"]);
 // 走者のアウトになりうる守備アウトの場所(1塁は打者アウトが大半なので含めない)
 const RUNNER_OUT_BASES = new Set(["2", "3", "home"]);
 
+/** 打者自身の移動か(打者の移動は from が空か "batter"。runner_id が打者のこともある) */
+const isBatterMoveOf = (pa: PlateAppearance) => (m: { from?: string | null; runner_id?: string | null }) =>
+  m.from == null || m.from === "batter" || m.runner_id === pa.batter_id;
+
+/**
+ * 振り逃げか。印(dropped_third_strike)が無くても、三振の打者が塁へ進んでいれば振り逃げとする。
+ * AI集計は印を書かず「三振、打者は一塁へ」と書くため(印が無いと三振のアウトに数えられ、打者が塁にいるのにアウトが増える)。
+ */
+export function isDroppedK(pa: PlateAppearance): boolean {
+  if (pa.result !== "K") return false;
+  if (pa.dropped_third_strike) return true;
+  const isBatter = isBatterMoveOf(pa);
+  return (pa.baserunning_after ?? []).some((m) => isBatter(m) && (m.to === "1" || m.to === "2" || m.to === "3" || m.to === "home"));
+}
+
+/** 振り逃げの原因(打者の移動の理由に書く)。暴投=WP / 捕逸=PB / 書かれていなければ null */
+export function droppedKCause(pa: PlateAppearance): "WP" | "PB" | null {
+  if (!isDroppedK(pa)) return null;
+  const isBatter = isBatterMoveOf(pa);
+  const r = (pa.baserunning_after ?? []).find((m) => isBatter(m) && m.to !== "out")?.reason ?? "";
+  return /WP|暴投|ワイルドピッチ/i.test(r) ? "WP" : /PB|捕逸|パスボール/i.test(r) ? "PB" : null;
+}
+
 /** このPAで増えたアウト数（三振+守備アウト+走塁死）。
  * 旧データはフライ/犠飛で fielding.outs を空にし sequence だけ記録するため、
  * out系resultなのに守備outが空なら打者アウト1を補完する。 */
@@ -99,8 +122,8 @@ export function outsMade(pa: PlateAppearance): number {
   // そのため「ID無しの2/3/本塁の守備アウト」1件を after の走者アウト1件と同一とみなす(本塁タッチアウト・FCの封殺・飛び出し)。
   let unattributed = fo.filter((f) => !f.runner_id && RUNNER_OUT_BASES.has(String(f.at))).length;
   // 結果コードが既に打者アウト(凡打/犠打飛/自動アウト/振り逃げでない三振)なら、打者自身の after「→out」は同じアウトの重複記録。
-  const batterOutByResult = BATTER_OUT.has(pa.result) || pa.result === "AUTO_OUT" || (pa.result === "K" && !pa.dropped_third_strike);
-  const isBatterMove = (m: { from?: string | null; runner_id?: string | null }) => m.from == null || m.from === "batter" || m.runner_id === pa.batter_id;
+  const batterOutByResult = BATTER_OUT.has(pa.result) || pa.result === "AUTO_OUT" || (pa.result === "K" && !isDroppedK(pa));
+  const isBatterMove = isBatterMoveOf(pa);
   for (const m of pa.baserunning_after ?? []) {
     if (m.to !== "out") continue;
     if (batterOutByResult && isBatterMove(m)) continue;
@@ -111,7 +134,7 @@ export function outsMade(pa: PlateAppearance): number {
   // 守備outが未記録のとき打者アウトを補完（三振=捕手刺殺 / フライ等=打者アウト / AUTO_OUT=自動アウト枠）。
   // 振り逃げで送球アウト(fielding.outsあり)のKは二重計上しない。
   if (fo.length === 0) {
-    if (pa.result === "K" && !pa.dropped_third_strike) o += 1;
+    if (pa.result === "K" && !isDroppedK(pa)) o += 1;
     else if (BATTER_OUT.has(pa.result) || pa.result === "AUTO_OUT") o += 1;
   }
   // 併殺/三重殺フラグ: 守備outの記録が足りなくても最低アウト数を保証(§10.3 保存アウト書き直しの前提)
@@ -284,6 +307,7 @@ export function aggregateGame(doc: GameDoc): GameBox {
         for (const bd of pa.baserunning_during ?? []) {
           if (bd.event === "WP") p.wp += 1;
         }
+        if (droppedKCause(pa) === "WP") p.wp += 1; // 暴投での振り逃げ
       }
       // 失点/自責は責任投手へ帰属(明示の responsible_pitcher_id 優先、無ければ再導出した対戦投手)
       for (const run of pa.runs) {
@@ -301,7 +325,7 @@ export function aggregateGame(doc: GameDoc): GameBox {
       const hasFieldOuts = !!(fl && fl.outs && fl.outs.length);
       // 三振 → 捕手(pos2)に刺殺。ただし送球アウト(fielding.outsあり)の場合は
       // そちらで刺殺/捕殺を計上するので捕手の自動刺殺はしない。
-      if (pa.result === "K" && !pa.dropped_third_strike && !hasFieldOuts) {
+      if (pa.result === "K" && !isDroppedK(pa) && !hasFieldOuts) {
         const c = pm.get("2");
         if (c) fget(fielding, c).po += 1;
       }

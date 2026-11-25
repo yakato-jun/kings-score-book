@@ -34,6 +34,7 @@ export interface Draft {
   hitType: "G" | "F" | "L" | null;
   foul: boolean;
   droppedK: boolean; // 振り逃げ
+  droppedBy: "WP" | "PB" | null; // 振り逃げの原因(暴投・捕逸)。打者の移動の理由として記録する
   intentional: boolean; // 敬遠
   event?: DuringEvent; // kind=during のときの打席中イベント
   triggerBase?: Base | null; // 盗塁などの対象走者の塁
@@ -45,6 +46,9 @@ export interface Draft {
   // type: throwing=送球の失策(悪送球) / それ以外(fielding・過去の記録の文字列・空)=種類を分けない失策
   errors: { pos: string; type: string }[];
 }
+
+/** 振り逃げの原因を、打者の移動の理由に書くときの言葉 */
+export const DROPPED_REASON: Record<"WP" | "PB", string> = { WP: "暴投", PB: "捕逸" };
 
 /** 失策による生還に付ける理由(得点の導出が、これを見て打点なし・失策による得点にする) */
 export const ERROR_REASON = "失策による";
@@ -59,7 +63,7 @@ export const OTHER_NOTE = "その他";
 export const UNCLEAR_DETAIL = "あとで確認";
 
 /** out=「その他」で打者がアウトになる候補にする */
-export interface DraftOpt { liner?: boolean; foul?: boolean; bases?: number; droppedK?: boolean; intentional?: boolean; out?: boolean }
+export interface DraftOpt { liner?: boolean; foul?: boolean; bases?: number; droppedK?: boolean; droppedBy?: "WP" | "PB"; intentional?: boolean; out?: boolean }
 
 /** 自軍が攻撃する表裏(打順を batting_slot / opponent_slot のどちらに書くかに使う) */
 export interface Sides { ownHalf: Half }
@@ -82,7 +86,7 @@ function runnerMoves(board: Board, rule: "forced" | "all" | "none", n = 1): Move
 }
 
 function emptyDraft(kind: DraftKind, pos: string | null, opt: DraftOpt): Draft {
-  return { kind, result: null, hitTo: pos, hitType: null, foul: false, droppedK: !!opt.droppedK, intentional: !!opt.intentional, sequence: [], moves: [], memo: "", unclear: false, errors: [] };
+  return { kind, result: null, hitTo: pos, hitType: null, foul: false, droppedK: !!opt.droppedK, droppedBy: opt.droppedBy ?? null, intentional: !!opt.intentional, sequence: [], moves: [], memo: "", unclear: false, errors: [] };
 }
 
 export function makeDraft(board: Board, kind: DraftKind, pos: string | null = null, opt: DraftOpt = {}): Draft {
@@ -199,7 +203,12 @@ export function buildPA(board: Board, sides: Sides, d: Draft | null, during: Bas
   // 打者はアウト(凡打・犠打)だが失策があった打席での生還は、失策によるものとして記録する(打点なし)。
   // 失策出塁(E)は結果そのものが失策＝生還は失策による。安打の打席は、安打で還ったものとして扱う(失策で還った走者は特記で補う)
   const errorRuns = !!d && d.errors.length > 0 && (result === "OUT" || result === "SH");
-  const wire = (x: Move): BaserunMove => (errorRuns && x.to === "home" ? { ...toWire(x), reason: ERROR_REASON } : toWire(x));
+  // 振り逃げで塁に出た打者には、原因(暴投・捕逸)を移動の理由として書く(集計が暴投を投手に数える。AIへのノートにも出る)
+  const droppedReason = d?.result === "K" && d.droppedK && d.droppedBy ? DROPPED_REASON[d.droppedBy] : null;
+  const wire = (x: Move): BaserunMove =>
+    errorRuns && x.to === "home" ? { ...toWire(x), reason: ERROR_REASON }
+    : droppedReason && x.from === null && x.to !== "out" ? { ...toWire(x), reason: droppedReason }
+    : toWire(x);
   const batterBase: Record<string, string> = { H1: "2", H2: "3", H3: "home", E: "2", BB: "2", HBP: "2" }; // 結果どおりの塁の、1つ先
   const outs: FieldingOut[] = moves
     .filter((m) => m.to === "out")
@@ -325,6 +334,7 @@ export function paToDraft(pa: PlateAppearance, board: Board): Draft {
   d.errors = (f?.errors ?? []).map((e) => ({ pos: String(e.pos), type: e.type }));
   const after = pa.baserunning_after ?? [];
   const batterMove = after.find((m) => m.from === null);
+  d.droppedBy = pa.result === "K" && d.droppedK ? (batterMove?.reason === DROPPED_REASON.WP ? "WP" : batterMove?.reason === DROPPED_REASON.PB ? "PB" : null) : null;
   d.moves = [
     { runner_id: board.batter, from: null, to: (batterMove?.to as Dest) ?? (STD_DEST[pa.result ?? ""] ?? "out") }, // SF は表に無い＝打者アウト
     ...BASES.filter((b) => board.runners[b]).map((b) => {

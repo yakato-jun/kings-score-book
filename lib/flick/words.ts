@@ -2,6 +2,7 @@
 // (例「左二　ノーアウト 二三塁」「犠打　1アウト 二塁」)。入力の候補・直前の1行・記録の一覧・打席の詳細で、同じ関数を使う。
 import type { PlateAppearance } from "../types/v2";
 import { paResultLabel } from "../lineup";
+import { droppedKCause, isDroppedK } from "../agg";
 import { DURING_LABEL, type Base, type Draft, type DuringEvent } from "./model";
 import { POS_LABEL } from "./geometry";
 
@@ -26,9 +27,11 @@ export function situationWords(outs: number, runners: Record<Base, string | null
   return outs >= 3 ? "3アウト チェンジ" : `${OUTS_WORD[outs]} ${basesWord(runners)}`;
 }
 
-/** 打席の結果の言葉(例「右安」「遊ゴロ」「犠飛」)。未完了の打席は「打席未完了」 */
+/** 打席の結果の言葉(例「右安」「遊ゴロ」「犠飛」「振り逃げ（暴投）」)。未完了の打席は「打席未完了」 */
 export function resultWord(pa: PlateAppearance): string {
-  return pa.result === "INC" ? "打席未完了" : paResultLabel(pa).text;
+  if (pa.result === "INC") return "打席未完了";
+  if (isDroppedK(pa)) { const c = droppedKCause(pa); return `振り逃げ${c ? `（${c === "WP" ? "暴投" : "捕逸"}）` : ""}`; }
+  return paResultLabel(pa).text;
 }
 
 /** 送球の失策か(悪送球)。区別するのはこれだけで、それ以外の失策は種類を分けない(過去の記録の「送球エラー」なども送球として読む) */

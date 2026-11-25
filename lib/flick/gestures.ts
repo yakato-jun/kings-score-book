@@ -24,18 +24,18 @@ export const FIELDER: FlickDef<[DraftKind, DraftOpt]> = {
   },
 };
 
-/** 打席の結果(打球が飛ばないもの): 上=三振(→右 振り逃げ) / 下=四球(→左 敬遠) / 右=死球 / 左=犠打 */
+/** 打席の結果(打球が飛ばないもの): 上=三振(→右 振り逃げ・暴投 / 左 振り逃げ・捕逸) / 下=四球(→左 敬遠) / 右=死球 / 左=犠打 */
 export const BATTER: FlickDef<[DraftKind, DraftOpt]> = {
   branches: ["up", "down"],
   menu: {
     first: { up: "三振", down: "四球", right: "死球", left: "犠打" },
     branches: {
-      up: { up: "三振", right: "振り逃げ", down: "取消" },
+      up: { up: "三振", right: "振り逃げ（暴投）", left: "振り逃げ（捕逸）", down: "取消" },
       down: { down: "四球", left: "敬遠", up: "取消" },
     },
   },
   map: {
-    "up>up": ["K", {}], "up>right": ["K", { droppedK: true }],
+    "up>up": ["K", {}], "up>right": ["K", { droppedK: true, droppedBy: "WP" }], "up>left": ["K", { droppedK: true, droppedBy: "PB" }],
     "down>down": ["BB", {}], "down>left": ["BB", { intentional: true }],
     "right>right": ["HBP", {}], "left>left": ["SH", {}],
   },
