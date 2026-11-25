@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { loadForView, loadGames } from "@/lib/db/games";
+import { loadForView, loadPublicGames } from "@/lib/db/games";
 import { loadPlayers, loadPlayerMap } from "@/lib/db/players";
 import { displayResult } from "@/lib/agg";
 import { seasonOf } from "@/lib/season";
@@ -9,11 +9,13 @@ import { paAnchor } from "@/lib/textlog";
 import { unresolvedUnclear } from "@/lib/ops/validate";
 import { BoxScore, FragBadge } from "@/components/game/BoxScore";
 import { DraftConfirmBar } from "./DraftConfirmBar";
+import { requireHiddenAccess } from "@/lib/hidden-gate";
 
 export const dynamic = "force-dynamic";
 
 export default async function GamePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ preview?: string; gen?: string }> }) {
   const { id } = await params;
+  await requireHiddenAccess(id, `/games/${id}`); // 非公開の試合は仮パスワードが要る(中身を読む前に止める)
   const sp = await searchParams;
   const view = await loadForView(id, { preview: sp.preview === "1", gen: sp.gen ? Number(sp.gen) : undefined });
   if (!view) notFound();
@@ -25,7 +27,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
   const g = doc.game;
   // 最終結果は「基本は記録スコアから導出・手入力は上書き」。displayResult が一元窓口。
   const dr = displayResult(doc);
-  const seasonGames = (await loadGames())
+  const seasonGames = (await loadPublicGames()) // 通算に非公開の試合は入れない(非公開の試合を開いたときは下で自身だけ足す)
     .filter((gd) => seasonOf(gd.game.date) === seasonOf(g.date) && gd.game.date <= g.date)
     .map((gd) => (gd.game.id === g.id ? doc : gd));
   if (!seasonGames.some((gd) => gd.game.id === g.id)) seasonGames.push(doc);

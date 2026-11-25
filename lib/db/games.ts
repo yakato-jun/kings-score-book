@@ -3,6 +3,7 @@
  * UI(RSC)・集計はここ経由でデータを取得する。テストは getDb をモックして検証。
  */
 import { getDb } from "./mongo";
+import { hiddenGameIds } from "./hidden";
 import type { GameDoc, GameVersion, EditSource, VersionInput } from "../types/v2";
 
 const PROJ = { projection: { _id: 0 } } as const;
@@ -16,6 +17,12 @@ export async function loadGames(): Promise<GameDoc[]> {
     .find({}, PROJ)
     .sort({ "game.date": 1 })
     .toArray();
+}
+
+/** 公開側(試合一覧・シーズン成績・通算)に出す試合＝非公開の印が無い試合。日付昇順 */
+export async function loadPublicGames(): Promise<GameDoc[]> {
+  const [all, hidden] = await Promise.all([loadGames(), hiddenGameIds()]);
+  return hidden.size ? all.filter((g) => !hidden.has(g.game.id)) : all;
 }
 
 /** 1試合を id で取得（無ければ null） */

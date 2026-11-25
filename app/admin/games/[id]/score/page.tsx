@@ -5,6 +5,7 @@ import { gameState, deriveNextPA, kingsBatHalf, lineupSlots } from "@/lib/ops/ga
 import { docNameResolver } from "@/lib/names";
 import { buildPARows, buildCurrentLineup, buildPitcherRows, buildDirectStatRows } from "@/lib/ops/score-view";
 import { ScoreInput } from "./ScoreInput";
+import { requireHiddenAccess } from "@/lib/hidden-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ const FROM: Record<string, string> = { first: "1", second: "2", third: "3" };
 /** スコア入力タブ＝試合データエディタ(§10)。盤面/次打者/全打席の事実・導出プレビューをエンジンで導出しクライアントへ渡す。 */
 export default async function ScorePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await requireHiddenAccess(id, `/admin/games/${id}/score`); // 非公開の試合は仮パスワードが要る(中身を読む前に止める)
   const w = await loadWorking(id);
   if (!w) notFound();
   const doc = w.doc;

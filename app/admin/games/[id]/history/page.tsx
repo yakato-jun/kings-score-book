@@ -5,6 +5,7 @@ import { listVersions, loadWorking } from "@/lib/db/games";
 import { RollbackButton } from "./RollbackButton";
 import { RevertButton } from "./RevertButton";
 import { DraftBlockNotice } from "@/components/DraftBlockNotice";
+import { requireHiddenAccess } from "@/lib/hidden-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ const HALF: Record<string, string> = { top: "表", bottom: "裏" };
 
 export default async function HistoryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await requireHiddenAccess(id, `/admin/games/${id}/history`); // 非公開の試合は仮パスワードが要る(中身を読む前に止める)
   const [versions, work] = await Promise.all([listVersions(id), loadWorking(id)]);
   if (!work) notFound();
   const hasDraft = work.draft; // 下書き中はロールバック不可(手修正と同じ＝先に確定/破棄)

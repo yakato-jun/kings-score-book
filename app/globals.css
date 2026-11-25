@@ -373,3 +373,14 @@ button.db-act:disabled, .draftbar .db-act[aria-disabled="true"] { border-color: 
 }
 .notebar .vmode { padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 5px; font-size: 0.85rem; background: #fff; }
 .voiceband.livepartial { background: #f9fafb; border-color: #e5e7eb; color: #4b5563; }
+
+/* 非公開の試合(管理画面) */
+.hiddenchip { display: inline-block; margin: 0 6px; padding: 0 7px; font-size: 0.72rem; line-height: 1.55; border-radius: 999px; background: #e5e7eb; color: #374151; border: 1px solid #9ca3af; vertical-align: middle; }
+.hiddenbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 0.5rem; font-size: 0.85rem; }
+.hiddenbar button { font-size: 0.8rem; padding: 2px 10px; }
+.hiddenbar-quiet { background: none; border: 1px solid #d1d5db; color: #6b7280; }
+.hiddenentry { margin: 0 0 0.5rem; font-size: 0.85rem; color: #6b7280; }
+.hiddenentry summary { cursor: pointer; }
+.hiddenentry form { display: flex; gap: 6px; margin-top: 6px; }
+.hiddenentry input[type="password"] { padding: 4px 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 0.9rem; width: 12em; }
+.hiddenentry button { font-size: 0.8rem; padding: 2px 12px; }

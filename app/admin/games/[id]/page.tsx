@@ -14,11 +14,13 @@ import { ResultOverride } from "./ResultOverride";
 import { GuardedActionForm, DirtySourceForm } from "@/components/FormGuards";
 import { draftBlockMsg, draftRaceMsg } from "@/lib/draft-msg";
 import type { GameResult } from "@/lib/types/v2";
+import { requireHiddenAccess } from "@/lib/hidden-gate";
 
 export const dynamic = "force-dynamic";
 
 export default async function GameEdit({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ conflict?: string; perr?: string }> }) {
   const { id } = await params;
+  await requireHiddenAccess(id, `/admin/games/${id}`); // 非公開の試合は仮パスワードが要る(中身を読む前に止める)
   const sp = await searchParams;
   const conflict = sp.conflict; // 軸2: 手修正が楽観ロックで弾かれた直後の再描画(?conflict=meta|att)
   const perr = sp.perr; // 参加者操作のエラー表示(参照ガード等)

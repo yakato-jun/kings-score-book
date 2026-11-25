@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { loadGames } from "@/lib/db/games";
+import { loadPublicGames } from "@/lib/db/games";
 import { listSeasons, resolveSeason, seasonOf } from "@/lib/season";
 import { deriveTeamTotals } from "@/lib/ops/validate";
 import { SeasonNav } from "@/components/SeasonNav";
@@ -18,7 +18,7 @@ export default async function GamesPage({
   searchParams: Promise<{ season?: string }>;
 }) {
   const { season } = await searchParams;
-  const all = await loadGames();
+  const all = await loadPublicGames(); // 非公開の試合は一覧に出さない
   const seasons = listSeasons(all.map((g) => g.game.date));
   const current = resolveSeason(seasons, season);
   const games = all

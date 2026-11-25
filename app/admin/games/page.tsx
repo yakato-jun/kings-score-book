@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { upsertGameMeta, newGameId } from "@/lib/ops/games";
 import { pendingDraftGameIds, loadGames } from "@/lib/db/games";
+import { hiddenGameIds, setGameHidden } from "@/lib/db/hidden";
 import { displayResult } from "@/lib/agg";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ async function createGame(formData: FormData) {
     home_away: ha === "home" || ha === "away" ? ha : null,
     result: null,
   });
+  if (formData.get("hidden") != null) await setGameHidden(id, true);
   revalidatePath("/admin/games");
   redirect(`/admin/games/${id}/note`);
 }
@@ -30,7 +32,7 @@ const HA: Record<string, string> = { home: "後攻", away: "先攻", "": "—" }
 
 export default async function GamesAdmin() {
   // 結果列は displayResult(記録スコアからの導出／手入力上書き)で出すため、メタだけでなく doc 全体を読む。
-  const [docs, pending] = await Promise.all([loadGames(), pendingDraftGameIds()]);
+  const [docs, pending, hidden] = await Promise.all([loadGames(), pendingDraftGameIds(), hiddenGameIds()]);
   const games = [...docs].sort((a, b) => b.game.date.localeCompare(a.game.date));
 
   return (
@@ -49,6 +51,7 @@ export default async function GamesAdmin() {
           <option value="away">先攻</option><option value="home">後攻</option><option value="">未定</option>
         </select></label>
         <label>区分（リーグ）<input name="league" placeholder="東葛Bリーグ 等" /></label>
+        <label className="chk"><input type="checkbox" name="hidden" /> 非公開で作る（試合一覧・シーズン成績に出さない。中身を見るにはパスワードが要る）</label>
         <div><button>作成してノート入力へ →</button></div>
       </form>
 
@@ -66,10 +69,10 @@ export default async function GamesAdmin() {
               return (
                 <tr key={g.id}>
                   <td className="tl">{g.date}</td>
-                  <td className="tl">{g.opponent}{pending.has(g.id) && <span className="draftchip" title="未確定の集計結果があります（未公開）">未確定</span>}</td>
+                  <td className="tl">{g.opponent}{hidden.has(g.id) && <span className="hiddenchip" title="試合一覧・シーズン成績に出していません">非公開</span>}{pending.has(g.id) && <span className="draftchip" title="未確定の集計結果があります（未公開）">未確定</span>}</td>
                   <td className="tl muted">{g.league ?? ""}</td>
                   <td>{HA[g.home_away ?? ""]}</td>
-                  <td>{dr ? `${dr.our} - ${dr.their}` : "—"}</td>
+                  <td>{hidden.has(g.id) ? "—" : dr ? `${dr.our} - ${dr.their}` : "—"}</td>
                   <td><Link href={`/admin/games/${g.id}`}>編集</Link></td>
                 </tr>
               );

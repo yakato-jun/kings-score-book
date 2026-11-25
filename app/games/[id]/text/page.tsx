@@ -7,11 +7,13 @@ import { docNameResolver } from "@/lib/names";
 import { unresolvedUnclear } from "@/lib/ops/validate";
 import { PlayByPlay } from "@/components/game/PlayByPlay";
 import { DraftConfirmBar } from "../DraftConfirmBar";
+import { requireHiddenAccess } from "@/lib/hidden-gate";
 
 export const dynamic = "force-dynamic";
 
 export default async function GameTextPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ preview?: string; gen?: string }> }) {
   const { id } = await params;
+  await requireHiddenAccess(id, `/games/${id}/text`); // 非公開の試合は仮パスワードが要る(中身を読む前に止める)
   const sp = await searchParams;
   const view = await loadForView(id, { preview: sp.preview === "1", gen: sp.gen ? Number(sp.gen) : undefined });
   if (!view) notFound();

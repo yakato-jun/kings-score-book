@@ -1,4 +1,8 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { loadGames } from "@/lib/db/games";
+import { hiddenGameIds } from "@/lib/db/hidden";
+import { hasHiddenAccess } from "@/lib/hidden-gate";
 import { loadPlayers, loadPlayerMap } from "@/lib/db/players";
 import { aggregateSeasonP } from "@/lib/agg/participants";
 import { avg, obp, slg, ops, era, fpct } from "@/lib/agg/types";
@@ -36,10 +40,22 @@ const FLD_COLS: Column[] = [
 export default async function SeasonPage({
   searchParams,
 }: {
-  searchParams: Promise<{ season?: string }>;
+  searchParams: Promise<{ season?: string; all?: string }>;
 }) {
-  const { season } = await searchParams;
-  const all = await loadGames();
+  const { season, all: allParam } = await searchParams;
+  // 既定は公開分だけ。?all=1 は、非公開の試合の確定済みの記録(公開版)も足した成績＝仮パスワードを通過した端末だけ。
+  const withHidden = allParam === "1";
+  const access = await hasHiddenAccess();
+  const hrefOf = (s: string | undefined, hidden: boolean) => {
+    const q = [s ? `season=${s}` : "", hidden ? "all=1" : ""].filter(Boolean).join("&");
+    return q ? `/season?${q}` : "/season";
+  };
+  if (withHidden && !access) redirect(`/hidden?next=${encodeURIComponent(hrefOf(season, true))}`);
+  const [everything, hiddenIds] = await Promise.all([loadGames(), hiddenGameIds()]);
+  // 非公開の試合のうち足すのは、確定済みの記録(打席か試合結果)があるものだけ。作っただけ・入力途中(未確定)の試合は足さない。
+  const hiddenConfirmed = (g: (typeof everything)[number]) => hiddenIds.has(g.game.id) && (g.plate_appearances.length > 0 || displayResult(g) != null);
+  const hasHiddenRecords = everything.some(hiddenConfirmed);
+  const all = everything.filter((g) => !hiddenIds.has(g.game.id) || (withHidden && hiddenConfirmed(g))); // 非公開の試合は、既定では集計に入れない
   const seasons = listSeasons(all.map((g) => g.game.date));
   const current = resolveSeason(seasons, season);
   const games = all.filter((g) => seasonOf(g.game.date) === current);
@@ -72,7 +88,25 @@ export default async function SeasonPage({
   return (
     <div>
       <h1>{current}年 シーズン成績</h1>
-      <SeasonNav seasons={seasons} current={current} basePath="/season" />
+      <SeasonNav seasons={seasons} current={current} basePath="/season" extraQuery={withHidden ? "&all=1" : ""} />
+      {withHidden ? (
+        <p className="hiddenbar">
+          <span className="hiddenchip">非公開を含む</span>
+          非公開の試合 {games.filter(hiddenConfirmed).length} 試合の確定済みの記録を足した成績です。
+          <Link href={hrefOf(current, false)}>公開分だけを見る</Link>
+        </p>
+      ) : !hasHiddenRecords ? null : access ? (
+        <p className="hiddenbar"><Link href={hrefOf(current, true)}>非公開の試合を含めて見る</Link></p>
+      ) : (
+        <details className="hiddenentry">
+          <summary>非公開の試合を含めて見る</summary>
+          <form method="post" action="/api/hidden-auth">
+            <input type="hidden" name="next" value={hrefOf(current, true)} />
+            <input type="password" name="password" placeholder="パスワード" aria-label="パスワード" required autoComplete="off" />
+            <button>表示</button>
+          </form>
+        </details>
+      )}
       <p className="muted">
         {games.length} 試合（{games.filter((g) => displayResult(g)?.outcome === "win").length} 勝）
         ・各表のヘッダをクリックで並べ替え

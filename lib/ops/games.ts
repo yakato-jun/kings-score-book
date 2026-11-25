@@ -5,6 +5,7 @@
  */
 import { loadGames, loadGame, loadWorking, commitGameDoc, discardDrafts, draftGameIds, loadVersion, publicGen, currentGen, deleteGameCompletely, GenConflictError } from "@/lib/db/games";
 import { clearNote } from "@/lib/db/notes";
+import { setGameHidden } from "@/lib/db/hidden";
 import { loadPlayers, loadPlayerMap, deletePlayer } from "@/lib/db/players";
 import { createGuestPlayer } from "./players";
 import { docNameResolver } from "@/lib/names";
@@ -412,6 +413,7 @@ export async function deleteGame(gameId: string): Promise<{ versions: number }> 
   const r = await deleteGameCompletely(gameId);
   if (!r.existed && r.versions === 0) throw new Error(`試合 ${gameId} が見つかりません`);
   await clearNote(gameId);
+  await setGameHidden(gameId, false); // 非公開の印も残さない
   return { versions: r.versions };
 }
 
