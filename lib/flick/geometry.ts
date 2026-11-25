@@ -11,8 +11,9 @@ export const POS_XY: Record<string, Pt> = {
 
 export const BASE_XY: Record<Base | "H", Pt> = { H: [50, 84], "1": [74, 60], "2": [50, 38], "3": [26, 60] };
 
-/** 投球イベントのボタン(本塁左下のファウルグラウンド) */
-export const PITCH_XY: Pt = [12, 92];
+/** ファウルグラウンドのフリックの起点。左=打席の途中の出来事(暴投など・その他) / 右=打席の結果(三振・四球など) */
+export const PITCH_XY: Pt = [15, 91];
+export const RESULT_XY: Pt = [85, 91];
 
 export const POS_LABEL: Record<string, string> = {
   "1": "投", "2": "捕", "3": "一", "4": "二", "5": "三", "6": "遊", "7": "左", "8": "中", "9": "右",

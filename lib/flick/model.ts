@@ -58,7 +58,8 @@ export const OTHER_NOTE = "その他";
 /** 「あとで確認」の印の記録(入力者が付けた要確認) */
 export const UNCLEAR_DETAIL = "あとで確認";
 
-export interface DraftOpt { liner?: boolean; foul?: boolean; bases?: number; droppedK?: boolean; intentional?: boolean }
+/** out=「その他」で打者がアウトになる候補にする */
+export interface DraftOpt { liner?: boolean; foul?: boolean; bases?: number; droppedK?: boolean; intentional?: boolean; out?: boolean }
 
 /** 自軍が攻撃する表裏(打順を batting_slot / opponent_slot のどちらに書くかに使う) */
 export interface Sides { ownHalf: Half }
@@ -128,9 +129,10 @@ export function makeDraft(board: Board, kind: DraftKind, pos: string | null = nu
       d.moves = [batter("out"), ...runnerMoves(board, "all", 1)];
       break;
     case "other":
-      // 打者は一塁へ出る候補(打撃妨害など)。アウトや先の塁は、候補の打者を押して直す。結果は buildPA が打者の行き先から決める
+      // 打者出塁=打者は一塁へ、押し出される走者が進む(打撃妨害など) / 打者アウト=走者は動かない(守備妨害など)。
+      // 行き先は候補の打者・走者を押して直す。結果は buildPA が打者の行き先から決める
       d.result = "CI";
-      d.moves = [batter("1"), ...runnerMoves(board, "forced")];
+      d.moves = opt.out ? [batter("out"), ...runnerMoves(board, "none")] : [batter("1"), ...runnerMoves(board, "forced")];
       break;
     case "during":
       throw new Error("打席中イベントは makeDuringDraft で作る");

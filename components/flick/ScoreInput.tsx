@@ -1,7 +1,7 @@
 "use client";
 // 入力画面の守備図。主役は、場面ごとに1つ:
-//  次のプレーを待つ間 = いまの盤面。打球は飛んだ守備位置、三振・四球などは打者、盗塁などは走者、暴投・捕逸は「投球」を、
-//                      押したまま指を動かして入れる。
+//  次のプレーを待つ間 = いまの盤面。打球は飛んだ守備位置、盗塁などは走者を、押したまま指を動かして入れる。
+//                      三振・四球などはファウルグラウンド右、暴投・捕逸・その他は左の起点から入れる(面に4方向の中身が書いてある)。
 //  候補が出ている間   = そのプレーの絵(走者はプレーのあとの塁)。見たプレーと違う走者を押して、行き先を直す。
 //                      守備位置と打者は薄く残り、フリックし直すと候補の結果を入れ替える。
 //  送球を入れ直す間   = 守備位置をなぞる表示。
@@ -54,7 +54,7 @@ export function ScoreInput({ focus, setFocus }: { focus: Focus; setFocus: (f: Fo
         <PositionButtons onPick={(pos, kind, opt) => enter(kind, pos, opt)} />
         <BatterChip label={short(board.batter)} onPick={(kind, opt) => enter(kind, null, opt)} />
         <RunnerChips runners={board.runners} nameOf={short} onEvent={enterDuring} />
-        <PitchChip disabled={noRunner} onEvent={(ev) => enterDuring(ev, null)} />
+        <PitchChip noRunner={noRunner} onPick={(v) => ("during" in v ? enterDuring(v.during, null) : enter(v.pa[0], null, v.pa[1]))} />
       </Field>
     </div>
   );

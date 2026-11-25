@@ -35,8 +35,8 @@ export function PlayPicture({ before, draft, nameOf, focusId, onRunner, position
       ))}
       {seq.length > 0 && <Arrows seq={seq} tail={null} />}
       {draft.moves.map((m) => { const b = baseOf(m); return b && chip(m, s.runner, nameOf(m.runner_id), BASE_XY[b][0], BASE_XY[b][1] + 5); })}
-      {scored.map((m, i) => chip(m, s.scored, `生還 ${nameOf(m.runner_id)}`, 78, 80 + i * 6.5))}
-      {outs.map((m, i) => chip(m, s.out, `アウト ${nameOf(m.runner_id)}`, 22, 80 + i * 6.5))}
+      {scored.map((m, i) => chip(m, s.scored, `生還 ${nameOf(m.runner_id)}`, 78, 78 - i * 6.5))}
+      {outs.map((m, i) => chip(m, s.out, `アウト ${nameOf(m.runner_id)}`, 22, 78 - i * 6.5))}
     </>
   );
 }

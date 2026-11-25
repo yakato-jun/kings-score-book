@@ -7,3 +7,13 @@
 .pitch { padding: 6px 10px; border-radius: 10px; border-style: dashed; background: rgba(17, 24, 39, 0.7); font-size: 0.8rem; }
 .dim { background: #46727a; border-color: #9dbfa9; color: #cfe3d6; }
 .hot { background: #f97316; }
+/* 面に4方向の中身を書く起点(上・左・右・下の位置に、その方向の項目)。真ん中の点が押す場所 */
+.face { display: grid; grid-template: "u u u" auto "l c r" auto "w w w" auto / auto auto auto; gap: 3px 4px; align-items: center; justify-items: center; min-width: 88px; padding: 6px 7px; border-radius: 14px; border-style: solid; font-size: 0.74rem; line-height: 1.1; }
+.face::after { content: ""; grid-area: c; width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); }
+.f_up { grid-area: u; }
+.f_left { grid-area: l; justify-self: end; }
+.f_right { grid-area: r; justify-self: start; }
+.f_down { grid-area: w; }
+.off { opacity: 0.35; }
+/* 本塁の打者の名前(押すものではない) */
+.name { display: inline-block; pointer-events: none; }

@@ -24,21 +24,20 @@ export const FIELDER: FlickDef<[DraftKind, DraftOpt]> = {
   },
 };
 
-/** 打者: 上=三振(→右 振り逃げ) / 下=四球(→左 敬遠) / 右=死球 / 左=犠打(→下 その他) */
+/** 打席の結果(打球が飛ばないもの): 上=三振(→右 振り逃げ) / 下=四球(→左 敬遠) / 右=死球 / 左=犠打 */
 export const BATTER: FlickDef<[DraftKind, DraftOpt]> = {
-  branches: ["up", "down", "left"],
+  branches: ["up", "down"],
   menu: {
     first: { up: "三振", down: "四球", right: "死球", left: "犠打" },
     branches: {
       up: { up: "三振", right: "振り逃げ", down: "取消" },
       down: { down: "四球", left: "敬遠", up: "取消" },
-      left: { left: "犠打", down: "その他", up: "取消" },
     },
   },
   map: {
     "up>up": ["K", {}], "up>right": ["K", { droppedK: true }],
     "down>down": ["BB", {}], "down>left": ["BB", { intentional: true }],
-    "right>right": ["HBP", {}], "left>left": ["SH", {}], "left>down": ["other", {}],
+    "right>right": ["HBP", {}], "left>left": ["SH", {}],
   },
 };
 
@@ -49,9 +48,21 @@ export const RUNNER: FlickDef<DuringEvent> = {
   map: { "up>up": "SB", "down>left": "CS", "down>right": "PO" },
 };
 
-/** 投球(ファウルグラウンド): 右=暴投 / 上=捕逸 / 左=ボーク / 下=その他 */
-export const PITCH: FlickDef<DuringEvent> = {
-  branches: [],
-  menu: { first: { right: "暴投", up: "捕逸", left: "ボーク", down: "その他" } },
-  map: { "right>right": "WP", "up>up": "PB", "left>left": "BK", "down>down": "OTHER" },
+/** 打席の途中の出来事と「その他」で入るもの。during=打席は続く出来事 / pa=打席が終わる結果 */
+export type PitchPick = { during: DuringEvent } | { pa: [DraftKind, DraftOpt] };
+
+/**
+ * 打席の途中の出来事: 右=暴投 / 上=捕逸 / 左=ボーク / 下=その他(→左 打者アウト・右 打者出塁・下 走者イベント=打者はそのまま、走者だけ動く)
+ * 「その他」は、決まった種類に入らない出来事の入口。1か所にまとめ、起きた結果(打者がどうなったか)で分ける
+ */
+export const PITCH: FlickDef<PitchPick> = {
+  branches: ["down"],
+  menu: {
+    first: { right: "暴投", up: "捕逸", left: "ボーク", down: "その他" },
+    branches: { down: { left: "打者アウト", right: "打者出塁", down: "走者イベント", up: "取消" } },
+  },
+  map: {
+    "right>right": { during: "WP" }, "up>up": { during: "PB" }, "left>left": { during: "BK" },
+    "down>left": { pa: ["other", { out: true }] }, "down>right": { pa: ["other", {}] }, "down>down": { during: "OTHER" },
+  },
 };

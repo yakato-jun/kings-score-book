@@ -1,10 +1,16 @@
 "use client";
-// ファウルグラウンドの投球イベント。フリックで暴投・捕逸・ボークを選ぶ(意味づけは lib/flick/gestures の PITCH)。走者がいなければ押せない。
-import { PITCH } from "@/lib/flick/gestures";
+// ファウルグラウンド左の起点。打席の途中の出来事(暴投・捕逸・ボーク)と「その他」を、フリックで選ぶ(意味づけは lib/flick/gestures の PITCH)。
+// 面に4方向の中身を書いておく(開かなくても、どの方向に何があるかが分かる)。
+// 暴投・捕逸・ボークと、その他の「走者イベント」は走者がいるときだけ入る(走者がいなければ受け付けない。暴投・捕逸・ボークは薄く出す)。
+import { PITCH, type PitchPick } from "@/lib/flick/gestures";
 import { PITCH_XY } from "@/lib/flick/geometry";
-import type { DuringEvent } from "@/lib/flick/model";
 import { FlickChip } from "./FlickChip";
 
-export function PitchChip({ disabled, onEvent }: { disabled: boolean; onEvent: (ev: DuringEvent) => void }) {
-  return <FlickChip x={PITCH_XY[0]} y={PITCH_XY[1]} label="投球" look="pitch" def={PITCH} onPick={onEvent} disabled={disabled} />;
+const NEEDS_RUNNER = ["up", "left", "right"] as const;
+
+export function PitchChip({ noRunner, onPick }: { noRunner: boolean; onPick: (v: PitchPick) => void }) {
+  return (
+    <FlickChip x={PITCH_XY[0]} y={PITCH_XY[1]} label="出来事" look="pitch" def={PITCH} face faceOff={noRunner ? [...NEEDS_RUNNER] : []}
+      onPick={(v) => { if (noRunner && "during" in v) return; onPick(v); }} />
+  );
 }

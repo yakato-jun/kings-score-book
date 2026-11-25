@@ -5,6 +5,7 @@ import { flickNote } from "../flick/note";
 import type { Core } from "../flick/input";
 import type { OrderEntry } from "../flick/lineup";
 import { outsMade } from "../agg";
+import { BATTER, PITCH } from "../flick/gestures";
 import { applyMoves, buildDuring, buildPA, duringToDraft, makeDraft, makeDuringDraft, paToDraft, OTHER_NOTE, type Board, type Dest, type Draft } from "../flick/model";
 
 // フリック入力の「その他」: 打撃妨害・守備妨害・走塁妨害など、決まった種類に入らないプレーの入れ物。
@@ -36,6 +37,20 @@ describe("打者の「その他」", () => {
     expect(paResultLabel(pa).text).toBe("その他");
     expect(outsMade(pa)).toBe(1);
     expect(applyMoves(board(), d.moves)).toMatchObject({ outs: 2, runners: { "1": "r1", "2": null, "3": null } });
+  });
+
+  it("「その他→打者アウト」の候補は、打者がアウトで走者は動かない。「打者出塁」の候補を打者アウトに直したものと同じ記録になる", () => {
+    const d = makeDraft(board(), "other", null, { out: true });
+    expect(applyMoves(board(), d.moves)).toMatchObject({ outs: 2, runners: { "1": "r1", "2": null, "3": null } });
+    const fixed = move(move(makeDraft(board(), "other"), null, "out"), "1", "stay");
+    expect(buildPA(board(), sides, d, [])).toEqual(buildPA(board(), sides, fixed, []));
+  });
+
+  it("フリックの「その他」は1か所(出来事の起点の下)。2段目で、打者アウト・打者出塁・走者イベント に分かれる", () => {
+    expect(PITCH.map["down>left"]).toEqual({ pa: ["other", { out: true }] });
+    expect(PITCH.map["down>right"]).toEqual({ pa: ["other", {}] });
+    expect(PITCH.map["down>down"]).toEqual({ during: "OTHER" });
+    expect(Object.values(BATTER.map).some((v) => v?.[0] === "other")).toBe(false);
   });
 
   it("記録した打席を開き直しても「その他」のまま(打者の行き先・特記も同じ)", () => {
