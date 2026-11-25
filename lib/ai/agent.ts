@@ -60,12 +60,12 @@ const baseDuringSchema = {
 
 // 守備位置変更(delta): 該当選手の位置だけ差し替える。打順・他の選手は不変。
 const defenseChangeSchema = {
-  type: "array", description: "守備位置変更。該当選手の位置だけ差し替える。参加している選手なら誰でも位置につけられる(初登場の選手もそのまま指定してよい)",
+  type: "array", description: "守備位置変更。該当選手の位置だけ差し替える。参加している選手なら誰でも位置につけられる(初登場の選手もそのまま指定してよい)。交代で退く・ベンチに下がる選手は to_position を「ベンチ」にして守備から外す(外さないと、同じ守備位置に2人残る)",
   items: { type: "object", properties: {
     player_id: { type: "string", description: "対象選手のP-id/助っ人名。from_positionで特定する場合は不要" },
     guest_name: { type: "string", description: "辞書に無い新しい助っ人の名前(P-idがある選手は player_id で)" },
     from_position: { type: ["string", "null"], description: "旧守備位置 1-9/DH。位置起点の表記『2->5』『ピッチャー→サード』で対象を指す時に使う" },
-    to_position: { type: "string", description: "新守備位置 1投2捕3一4二5三6遊7左8中9右/DH" },
+    to_position: { type: "string", description: "新守備位置 1投2捕3一4二5三6遊7左8中9右/DH。守備から外れる(退く・ベンチに下がる)ときは「ベンチ」" },
   }, required: ["to_position"] },
 };
 
