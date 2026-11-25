@@ -41,7 +41,7 @@ function moveText(m: BaserunMove, result: string | null): string | null {
 /** 前の走者(三塁)から、打者は最後の順に並べる */
 const leadFirst = (ms: BaserunMove[]) => [...ms].sort((a, b) => Number(b.from ?? 0) - Number(a.from ?? 0));
 
-const DURING_LEAD: Record<string, string> = { WP: "暴投", PB: "捕逸（パスボール）", BK: "ボーク" };
+const DURING_LEAD: Record<string, string> = { WP: "暴投", PB: "捕逸（パスボール）", BK: "ボーク", OTHER: "その他" };
 
 /** 打席中の出来事 */
 function duringText(ev: BaserunDuring): string {
@@ -63,6 +63,8 @@ function playText(pa: PlateAppearance): string {
   const seq = f?.sequence ?? [];
   // 送球順。1人で処理したゴロは、送球が無いことを書く(書かないと「送球の有無が不明」と受け取られる)
   const thrown = seq.length >= 2 ? `（${seq.join("-")}）` : seq.length === 1 ? "（送球なし、自分でアウトにした）" : "";
+  // 「その他」の打席: 種類は決めつけず、打者が塁に出たかアウトかだけを書く(何が起きたかは、補足＝入力者の特記で伝える)
+  if (pa.note === "その他") return pa.result === "OUT" ? "その他、アウト" : "その他、出塁";
   switch (pa.result) {
     case "K":
       if (!pa.dropped_third_strike) return "三振";
@@ -82,15 +84,31 @@ function playText(pa: PlateAppearance): string {
     case "H3": return `${pos}3ベースヒット`;
     case "HR": return `${pos}ホームラン`;
     case "E": {
-      const kind = f?.errors?.[0]?.type;
-      // 種類が日本語で入っていれば添える(送球・落球など)。送球があれば送球順も書く(送球エラーの形が伝わる)
-      return `${pos}${kind && !/^[a-z_]+$/i.test(kind) ? kind : ""}エラー${seq.length >= 2 ? `（${seq.join("-")}）` : ""}`;
+      const es = f?.errors ?? [];
+      // 打球を処理した野手1人の失策: 「ショート送球エラー」「ショート捕球エラー」の形。種類は記録のとおりに書く(未選択なら種類は書かない)
+      if (es.length <= 1 && (!es[0] || String(es[0].pos) === String(f?.hit_to))) {
+        return `${pos}${errorKind(es[0]?.type)}エラー${seq.length >= 2 ? `（${seq.join("-")}）` : ""}`;
+      }
+      // 別の野手の失策: 打球と送球を書いたうえで、誰のどんな失策で出塁したかを書く(例: ピッチャーゴロ（1-2-5）、キャッチャーの送球エラーで出塁)
+      return `${pos}${f?.hit_type === "G" || !f?.hit_type ? "ゴロ" : "フライ"}${seq.length >= 2 ? `（${seq.join("-")}）` : ""}、${es.map(errorText).join("、")}で出塁`;
     }
     case "FC": return `${pos}ゴロ、野選（フィルダースチョイス）${thrown}`;
     case "CI": return "打撃妨害";
     case "INC": return "走者アウトにより打席未完了";
     default: return String(pa.result ?? "不明");
   }
+}
+
+/** 失策の種類の言葉。記録のとおり(入力者が選んだもの・過去の記録に入っているもの)。未選択は空 */
+function errorKind(type: string | null | undefined): string {
+  const t = type ?? "";
+  return t === "throwing" ? "送球" : t === "fielding" ? "捕球" : t === "drop" ? "落球" : t === "fumble" ? "ファンブル" : t.replace(/エラー$/, "");
+}
+
+/** 失策1件(誰の・どんな) */
+function errorText(e: { pos: string; type?: string | null }): string {
+  const kind = errorKind(e.type);
+  return `${posName(e.pos)}${kind ? `の${kind}` : "の"}エラー`;
 }
 
 /** 打席後のアウト数と走者 */
@@ -134,12 +152,15 @@ function paLine(pa: PlateAppearance, own: boolean, before: { outs: number; runne
   const parts = [
     ...(pa.baserunning_during ?? []).map(duringText),
     playText(pa),
+    // 失策出塁以外の打席(凡打・安打など)であった失策も書く
+    ...(pa.result !== "E" ? (pa.fielding?.errors ?? []).map(errorText) : []),
     ...leadFirst(pa.baserunning_after ?? []).filter((m) => !forced(m)).map((m) => moveText(m, pa.result)).filter((t): t is string => !!t),
     ...(runs ? [`${runs}点`] : []),
   ];
   const memo = memoOf(pa);
   const after = stateText(before.outs + outsMade(pa), foldRunners(before.runners, pa));
-  return `${who} ${parts.join("。")}。${after}${memo ? `。補足：${memo}` : ""}`;
+  const unsure = (pa.annotations ?? []).some((a) => a.type === "unclear" && a.source === "manual");
+  return `${who} ${parts.join("。")}。${after}${memo ? `。補足：${memo}` : ""}${unsure ? "。補足：入力者がこの打席に「あとで確認」の印を付けている（内容が不確か）" : ""}`;
 }
 
 function startLines(entries: OrderEntry[], name: NameOf): string[] {

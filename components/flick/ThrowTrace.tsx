@@ -10,7 +10,8 @@ import s from "./ThrowTrace.module.css";
 const HIT = 7; // 守備位置を通過したとみなす距離(%)
 const R = 6; // 矢印をボタンの縁から引くための半径(%)
 
-function Arrows({ seq, tail }: { seq: string[]; tail: Pt | null }) {
+/** 送球の順の矢印(tail=なぞっている途中の指の位置) */
+export function Arrows({ seq, tail }: { seq: string[]; tail: Pt | null }) {
   const segs = seq.slice(1).map((to, i) => {
     const [x1, y1] = POS_XY[seq[i]], [x2, y2] = POS_XY[to];
     const d = Math.hypot(x2 - x1, y2 - y1) || 1;

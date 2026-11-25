@@ -1,0 +1,36 @@
+/* 一番下の欄(高さ固定) */
+.panel { flex: 0 0 auto; height: 206px; margin-top: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; border-radius: 12px 12px 0 0; background: transparent; border: 1px solid transparent; overflow: hidden; }
+.hint { margin: 4px 0; font-size: 0.8rem; color: #6b7280; line-height: 1.5; }
+/* 直前の記録の1行(押すと、その記録の詳細) */
+.last { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; font: inherit; color: #111827; text-align: left; white-space: nowrap; overflow: hidden; }
+.lineWho { flex: 0 0 auto; font-size: 0.8rem; color: #4b5563; }
+.lineResult { flex: 1 1 auto; min-width: 0; font-size: 0.98rem; overflow: hidden; text-overflow: ellipsis; }
+.lineResult small { font-size: 0.72rem; font-weight: 600; color: #991b1b; }
+.lineSit { flex: 0 0 auto; font-size: 0.8rem; color: #374151; }
+.toLog { align-self: flex-end; height: 36px; padding: 0 12px; font: inherit; font-size: 0.85rem; font-weight: 600; border: 1px solid #9ca3af; border-radius: 8px; background: #fff; color: #111827; }
+/* 候補 */
+.cand { background: #172554; border-color: #172554; color: #fff; }
+.past { background: #78350f; border-color: #78350f; }
+.head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 18px; white-space: nowrap; overflow: hidden; }
+.tag { flex: 1 1 auto; min-width: 0; font-size: 0.75rem; color: rgba(255, 255, 255, 0.75); overflow: hidden; text-overflow: ellipsis; }
+.note { flex: 0 0 auto; font-size: 0.75rem; color: rgba(255, 255, 255, 0.75); }
+.name { flex: 0 0 auto; font-size: 1.05rem; }
+.main { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; height: 38px; white-space: nowrap; overflow: hidden; }
+.result { flex: 0 0 auto; font-size: 1.7rem; line-height: 1; }
+.runs { font-size: 1.15rem; color: #fde047; }
+.sit { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 1rem; font-weight: 700; color: #fde047; }
+.sit :global(.diamond) { margin-left: 0; top: 0; }
+.chips { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; height: 30px; overflow-x: auto; white-space: nowrap; }
+.errChip { flex: 0 0 auto; height: 30px; padding: 0 10px; font: inherit; font-size: 0.8rem; font-weight: 700; border: 1px solid #fca5a5; border-radius: 999px; background: #fef2f2; color: #991b1b; }
+.mark { flex: 0 0 auto; font-size: 0.75rem; font-weight: 700; color: #fde047; }
+.confirm { flex: 0 0 auto; height: 46px; font: inherit; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.2em; border: none; border-radius: 10px; background: #16a34a; color: #fff; }
+/* たまに要るものの入口(小さく置く) */
+.ents { flex: 0 0 auto; display: flex; gap: 6px; height: 32px; }
+.ent { flex: 0 0 auto; height: 32px; padding: 0 10px; font: inherit; font-size: 0.8rem; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; background: transparent; color: #fff; white-space: nowrap; }
+.entOk { background: #16a34a; border-color: #16a34a; font-weight: 700; }
+/* 入口を押したあとの選択肢 */
+.opts { flex: 0 0 auto; display: flex; gap: 5px; }
+.opt { flex: 1 1 0; min-width: 0; height: 46px; padding: 0; font: inherit; font-size: 0.95rem; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; background: rgba(255, 255, 255, 0.1); color: #fff; white-space: nowrap; }
+.opt:disabled { opacity: 0.35; }
+.optOn { background: #fff; border-color: #fff; color: #172554; }
+.optOut.optOn { background: #dc2626; border-color: #dc2626; color: #fff; }

@@ -31,7 +31,7 @@ export function FlickSubmit({ gameId }: { gameId: string }) {
   const baseKeys = new Set(base.plate_appearances.map(paKey));
   const edited = input.pas.filter((p) => baseKeys.has(paKey(p))).length;
   const added = input.pas.length - edited;
-  const ready = hasChanges(input) && !state.draft && state.during.length === 0;
+  const ready = hasChanges(input) && state.during.length === 0;
 
   function stopPoll() { if (pollT.current) { clearTimeout(pollT.current); pollT.current = null; } }
   async function refresh(): Promise<Status> {
@@ -97,12 +97,11 @@ export function FlickSubmit({ gameId }: { gameId: string }) {
         <li>オーダー：{input.lineups.length ? `変更 ${input.lineups.length} 回分` : "変更なし"}</li>
         {input.home_away && <li>先攻・後攻：{input.home_away === "away" ? "先攻" : "後攻"}</li>}
       </ul>
-      {state.during.length > 0 && <p className={s.warn}>打席の途中です（打席中の走塁が未確定）。打席を確定してから集計してください。</p>}
-      {state.draft && <p className={s.warn}>確定していない入力があります。入力の画面で確定するか取り消してください。</p>}
+      {state.during.length > 0 && <p className={s.warn}>打席の途中です（盗塁などを入れたあと、その打席の結果がまだ入っていません）。打席の結果を入れてから集計してください。</p>}
       <div className="notebar">
         <button onClick={aggregate} disabled={busy || !ready}>{busy ? "集計中…" : hasDraft ? "AI集計（作り直す）" : "AI集計"}</button>
         <span className="muted">
-          {saveState === "saving" ? "保存中…" : saveState === "error" ? "⚠ 保存に失敗" : "保存済み"}
+          {saveState === "saving" ? "保存中…" : saveState === "error" ? "⚠ 保存に失敗" : saveState === "conflict" ? "⚠ 保存を止めています" : "保存済み"}
           {busy ? "／集計しています（このまま開いておいてください）" : !hasChanges(input) ? "／集計する内容がありません" : ""}
         </span>
       </div>

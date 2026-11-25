@@ -25,6 +25,8 @@ export default async function GameAdminLayout({ children, params }: { children: 
   }
   return (
     <div>
+      {/* 見出し一式。フリック入力では画面を入力に使うため隠し、代わりに1行の見出しを出す(components/flick/GameFlick) */}
+      <div className="gamehead">
       <p className="muted" style={{ margin: "0 0 0.4rem" }}>
         <Link href="/admin/games">← 試合管理</Link>
       </p>
@@ -40,6 +42,7 @@ export default async function GameAdminLayout({ children, params }: { children: 
           : <button className="hiddenbar-quiet">この試合を非公開にする</button>}
       </form>
       <GameTabs id={id} />
+      </div>
       {children}
     </div>
   );

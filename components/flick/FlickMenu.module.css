@@ -1,10 +1,13 @@
-.wrap { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 1000; }
-.fm { position: absolute; transform: translate(-50%, -50%); padding: 5px 6px; min-width: 44px; text-align: center; border-radius: 8px; background: rgba(17, 24, 39, 0.88); color: #fff; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
-.fm_up { left: 0; top: -50px; }
-.fm_down { left: 0; top: 50px; }
-.fm_left { left: -58px; top: 0; }
-.fm_right { left: 58px; top: 0; }
-.fmOn { background: #f97316; transform: translate(-50%, -50%) scale(1.15); }
-.bound { position: absolute; transform: translate(-50%, -50%); border: 2px dashed rgba(255, 255, 255, 0.9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.5); }
-.cancel .fm { opacity: 0.35; }
-.cancel .bound { border-color: #dc2626; }
+/* フリックの選択肢の案内(画面の上部に固定。押している間だけ) */
+.guide { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; padding: 8px 8px 6px; display: flex; flex-direction: column; align-items: center; background: rgba(17, 24, 39, 0.95); color: #fff; pointer-events: none; }
+.cross { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 34px); gap: 5px; width: min(360px, 100%); }
+.cell { display: flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(255, 255, 255, 0.14); font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.up { grid-column: 2; grid-row: 1; }
+.left { grid-column: 1; grid-row: 2; }
+.right { grid-column: 3; grid-row: 2; }
+.down { grid-column: 2; grid-row: 3; }
+.center { grid-column: 2; grid-row: 2; background: none; border: 1px dashed rgba(255, 255, 255, 0.5); font-size: 0.85rem; font-weight: 400; overflow: hidden; }
+.on { background: #f97316; }
+.note { margin: 5px 0 0; font-size: 0.72rem; color: #d1d5db; }
+.cancel .cell { opacity: 0.35; }
+.cancel .note { color: #fca5a5; font-weight: 700; }

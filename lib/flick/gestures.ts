@@ -24,20 +24,21 @@ export const FIELDER: FlickDef<[DraftKind, DraftOpt]> = {
   },
 };
 
-/** 打者: 上=三振(→右 振り逃げ) / 下=四球(→左 敬遠) / 右=死球 / 左=犠打 */
+/** 打者: 上=三振(→右 振り逃げ) / 下=四球(→左 敬遠) / 右=死球 / 左=犠打(→下 その他) */
 export const BATTER: FlickDef<[DraftKind, DraftOpt]> = {
-  branches: ["up", "down"],
+  branches: ["up", "down", "left"],
   menu: {
     first: { up: "三振", down: "四球", right: "死球", left: "犠打" },
     branches: {
       up: { up: "三振", right: "振り逃げ", down: "取消" },
       down: { down: "四球", left: "敬遠", up: "取消" },
+      left: { left: "犠打", down: "その他", up: "取消" },
     },
   },
   map: {
     "up>up": ["K", {}], "up>right": ["K", { droppedK: true }],
     "down>down": ["BB", {}], "down>left": ["BB", { intentional: true }],
-    "right>right": ["HBP", {}], "left>left": ["SH", {}],
+    "right>right": ["HBP", {}], "left>left": ["SH", {}], "left>down": ["other", {}],
   },
 };
 
@@ -48,9 +49,9 @@ export const RUNNER: FlickDef<DuringEvent> = {
   map: { "up>up": "SB", "down>left": "CS", "down>right": "PO" },
 };
 
-/** 投球(ファウルグラウンド): 右=暴投 / 上=捕逸 / 左=ボーク */
+/** 投球(ファウルグラウンド): 右=暴投 / 上=捕逸 / 左=ボーク / 下=その他 */
 export const PITCH: FlickDef<DuringEvent> = {
   branches: [],
-  menu: { first: { right: "暴投", up: "捕逸", left: "ボーク", down: "取消" } },
-  map: { "right>right": "WP", "up>up": "PB", "left>left": "BK" },
+  menu: { first: { right: "暴投", up: "捕逸", left: "ボーク", down: "その他" } },
+  map: { "right>right": "WP", "up>up": "PB", "left>left": "BK", "down>down": "OTHER" },
 };

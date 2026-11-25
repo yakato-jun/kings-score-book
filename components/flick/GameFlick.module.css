@@ -1,9 +1,25 @@
 /* このタブではページ全体を画面の高さに収める(入力のフィールドを縦スクロールなしで出すため)。
-   body を縦並びにし、サイトのヘッダと試合編集の見出し・タブを除いた残りを、このタブの中身に割り振る */
+   サイトのヘッダと、試合編集の見出し一式(戻るリンク・題・プレビュー・非公開の切り替え・タブ)は隠し、
+   画面のほぼ全部をこのタブの中身に割り振る。戻り口と試合名は .bar の1行で出す */
+:global(body):has(.root) > :global(nav) { display: none; }
+:global(main) > div:has(> .root) > :global(.gamehead) { display: none; }
+:global(body):has(.root) > :global(main) { padding-top: 6px; }
+.bar { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; font-size: 0.8rem; white-space: nowrap; }
+.bar a { flex: 0 0 auto; }
+.title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #374151; font-weight: 600; text-align: right; }
+/* 保存の状態(常に出す) */
+.save { flex: 0 0 auto; font: inherit; font-size: 0.75rem; padding: 1px 7px; border-radius: 999px; border: 1px solid #d1d5db; background: #fff; color: #6b7280; }
+.saved { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+.saveerr { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; font-weight: 700; }
+.loading { margin: 1.5rem 0; color: #6b7280; font-size: 0.9rem; }
+.loaderr { margin: 0 0 8px; padding: 8px 10px; border: 1px solid #fca5a5; border-radius: 6px; background: #fef2f2; color: #991b1b; font-size: 0.85rem; }
+.loaderr button { margin-left: 8px; font: inherit; font-size: 0.8rem; padding: 3px 10px; }
 :global(body):has(.root) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 :global(body):has(.root) > :global(main) { flex: 1 1 auto; min-height: 0; width: 100%; padding-bottom: 0; display: flex; flex-direction: column; }
 :global(main) > div:has(> .root) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.root > :global(.tabnav) { margin-bottom: 8px; }
+.root > :global(.tabnav) { margin-bottom: 6px; flex-wrap: nowrap; }
+/* 5つのタブを1行に収める(折り返すと1行ぶん入力の領域が減る)。幅を等分し、文字が入りきるように余白を詰める */
+.root > :global(.tabnav) > a { flex: 1 1 0; min-width: 0; padding: 6px 2px; text-align: center; white-space: nowrap; }
 /* タブの中身。入力は中で高さを割り振り、ほかの画面はここでスクロールする */
 .body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: auto; }

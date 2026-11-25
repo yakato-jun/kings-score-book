@@ -23,34 +23,13 @@ export function pidOfMaster(participants: Participant[], masterId: string): stri
   return participants.find((p) => p.link.kind === "roster" && p.link.player_id === masterId)?.id ?? rosterPid(masterId);
 }
 
-/** マスタにいない助っ人を新しく加えるときの参加者ID(試合の中で空いている番号) */
-export function nextGuestId(participants: Participant[]): string {
-  const ids = new Set(participants.map((p) => p.id));
-  let n = 1;
-  while (ids.has(`g${n}`)) n++;
-  return `g${n}`;
-}
-
 export function rosterParticipant(masterId: string): Participant {
   return { id: rosterPid(masterId), link: { kind: "roster", player_id: masterId } };
 }
 
-/** 反映前の検査(これがあると反映できない): 同じ守備位置に2人以上・同じ選手の重複・打順に誰もいない */
-export function lineupProblems(entries: OrderEntry[]): string[] {
-  const out: string[] = [];
-  for (const p of FIELD_POSITIONS) {
-    const n = entries.filter((e) => e.position_id === p).length;
-    if (n > 1) out.push(`守備位置 ${p} に ${n} 人います`);
-  }
-  const ids = entries.map((e) => e.player_id);
-  if (new Set(ids).size !== ids.length) out.push("同じ選手が2回入っています");
-  if (!entries.some((e) => e.order != null)) out.push("打順に入っている選手がいません");
-  return out;
-}
-
 /**
- * 反映はできるが、確認してほしい点: 守備位置 1〜9 の空き。
- * 空きは止めない: 代打を出した直後など、次の守備まで位置が決まらない場面がある。
+ * 確認してほしい点: 守備位置 1〜9 の空き。
+ * 空きがあっても止めない: 代打を出した直後など、次の守備まで位置が決まらない場面がある。
  */
 export function lineupWarnings(entries: OrderEntry[]): string[] {
   return FIELD_POSITIONS.filter((p) => !entries.some((e) => e.position_id === p)).map((p) => `守備位置 ${p} が空いています`);

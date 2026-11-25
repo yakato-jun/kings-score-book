@@ -1,6 +1,6 @@
 "use client";
-import { LineupEditor } from "@/components/flick/LineupEditor";
+import { LineupBoard } from "@/components/flick/LineupBoard";
 
 export default function FlickOrderPage() {
-  return <LineupEditor />;
+  return <LineupBoard />;
 }

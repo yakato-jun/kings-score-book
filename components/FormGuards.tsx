@@ -1,7 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useDialog } from "@/components/DialogProvider";
-import { useUnsavedGuard } from "@/components/useUnsavedGuard";
 import { confirmLeaveIfDirty, isAnyDirty } from "@/lib/unsaved-guard";
 
 type FormProps = {
@@ -49,29 +48,6 @@ export function GuardedActionForm({ action, children, className, style }: FormPr
 
   return (
     <form action={action} onSubmit={onSubmit} className={className} style={style}>
-      {children}
-    </form>
-  );
-}
-
-/**
- * uncontrolled な入力フォームを「未保存ソース」として登録するラッパ(メタ情報フォーム用)。
- * 入力変更を onInput で検知して自分を dirty 登録する。これにより、未保存のメタ編集がある状態で
- * タブ切替や参加者操作をすると破棄確認が出る。送信(=保存)時は自分の dirty を解消する
- * (送信後の再描画でも自然に解ける)。
- * 注: 保存ボタン自体はガードしない(承認済み範囲=タブ/参加者操作/ブラウザ離脱の破棄アクションのみ)。
- */
-export function DirtySourceForm({ action, children, className, style }: FormProps) {
-  const [dirty, setDirty] = useState(false);
-  useUnsavedGuard(dirty);
-  return (
-    <form
-      action={action}
-      onInput={() => setDirty(true)}
-      onSubmit={() => setDirty(false)}
-      className={className}
-      style={style}
-    >
       {children}
     </form>
   );

@@ -5,3 +5,5 @@
 .batter { padding: 5px 10px; border-radius: 10px; background: #0284c7; font-size: 0.8rem; }
 .runner { padding: 3px 8px; border-radius: 10px; background: #f97316; font-size: 0.78rem; }
 .pitch { padding: 6px 10px; border-radius: 10px; border-style: dashed; background: rgba(17, 24, 39, 0.7); font-size: 0.8rem; }
+.dim { background: #46727a; border-color: #9dbfa9; color: #cfe3d6; }
+.hot { background: #f97316; }

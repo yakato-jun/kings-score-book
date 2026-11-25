@@ -2,17 +2,18 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { loadGame, loadWorking, publicGen, GenConflictError } from "@/lib/db/games";
-import { upsertGameMeta, setAttendance, removeParticipant, addParticipant } from "@/lib/ops/games";
+import { deletePlayer } from "@/lib/db/players";
+import { upsertGameMeta, setAttendance, removeParticipant } from "@/lib/ops/games";
 import { unresolvedUnclear } from "@/lib/ops/validate";
 import { listPlayers, createGuestPlayer } from "@/lib/ops/players";
 import { loadPlayers } from "@/lib/db/players";
 import { docNameResolver } from "@/lib/names";
 import { DraftBlockNotice } from "@/components/DraftBlockNotice";
 import { DeleteGameButton } from "./DeleteGameButton";
-import { AttendanceGroups } from "./AttendanceGroups";
+import { GameSetupForm } from "./GameSetupForm";
 import { ResultOverride } from "./ResultOverride";
-import { GuardedActionForm, DirtySourceForm } from "@/components/FormGuards";
-import { draftBlockMsg, draftRaceMsg } from "@/lib/draft-msg";
+import { GuardedActionForm } from "@/components/FormGuards";
+import { draftRaceMsg } from "@/lib/draft-msg";
 import type { GameResult } from "@/lib/types/v2";
 import { requireHiddenAccess } from "@/lib/hidden-gate";
 
@@ -22,7 +23,7 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
   const { id } = await params;
   await requireHiddenAccess(id, `/admin/games/${id}`); // 非公開の試合は仮パスワードが要る(中身を読む前に止める)
   const sp = await searchParams;
-  const conflict = sp.conflict; // 軸2: 手修正が楽観ロックで弾かれた直後の再描画(?conflict=meta|att)
+  const conflict = sp.conflict; // 軸2: 手修正が楽観ロックで弾かれた直後の再描画(?conflict=1)
   const perr = sp.perr; // 参加者操作のエラー表示(参照ガード等)
   const doc = await loadGame(id);
   if (!doc) notFound();
@@ -39,10 +40,24 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
   const parts = doc.participants ?? [];
   const presentRoster = parts.flatMap((p) => (p.link.kind === "roster" ? [p.link.player_id] : []));
 
-  async function saveMeta(formData: FormData) {
+  /**
+   * 試合情報と出欠(助っ人の追加を含む)をまとめて保存する。変わった部分だけを公開版へ直接コミットする
+   * (出欠 → 試合情報 の順。どちらも変わっていなければ何もしない)。下書きが割り込んでいたら楽観ロックで弾く。
+   */
+  async function saveAll(formData: FormData) {
     "use server";
-    // 「基本は導出・手入力は上書き」: 上書きチェックON かつ両スコア入力時だけ手入力 result を作る。
-    // OFF(=送信されない)なら result=null にして記録スコアからの導出に委ねる。
+    const cur = await loadGame(id);
+    if (!cur) notFound();
+    // --- 出欠: 出席者のみ在籍マーカーで送られる(欠席=送られない=setAttendanceが外す)。new_guest=新しい助っ人の名前
+    const entries: { player_id: string }[] = [];
+    for (const [k, v] of formData.entries()) {
+      if (k.startsWith("att-") && v === "1") entries.push({ player_id: k.slice(4) });
+    }
+    const guestNames = [...new Set(formData.getAll("new_guest").map((v) => String(v).trim()).filter(Boolean))];
+    const curRoster = new Set((cur.participants ?? []).flatMap((p) => (p.link.kind === "roster" ? [p.link.player_id] : [])));
+    const attChanged = guestNames.length > 0 || entries.length !== curRoster.size || entries.some((e) => !curRoster.has(e.player_id));
+    // --- 試合情報。「基本は導出・手入力は上書き」: 上書きチェックON かつ両スコア入力時だけ手入力 result を作る。
+    //     OFF(=送信されない)なら result=null にして記録スコアからの導出に委ねる。
     const override = formData.get("override") != null;
     const our = String(formData.get("our_score") ?? "").trim();
     const their = String(formData.get("their_score") ?? "").trim();
@@ -56,39 +71,37 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
             decided_by: String(formData.get("decided_by") ?? "regulation") as GameResult["decided_by"],
           }
         : null;
-    let conflict = false;
-    try {
-      await upsertGameMeta(
-        {
-          id,
-          date: String(formData.get("date") ?? ""),
-          opponent: String(formData.get("opponent") ?? ""),
-          league: String(formData.get("league") ?? ""),
-          home_away: ha === "home" || ha === "away" ? ha : null,
-          result,
-        },
-        { base_gen: pubGen } // 下書きが割り込んでいたら GenConflictError で弾く
-      );
-    } catch (e) {
-      if (e instanceof GenConflictError) conflict = true; // 軸2: 黙殺せず可視化(?conflict)
-      else throw e;
-    }
-    revalidatePath(`/admin/games/${id}`);
-    redirect(`/admin/games/${id}${conflict ? "?conflict=meta" : ""}`); // 成功時は ?conflict を消す
-  }
+    const meta = {
+      id,
+      date: String(formData.get("date") ?? ""),
+      opponent: String(formData.get("opponent") ?? "").trim(),
+      league: String(formData.get("league") ?? "").trim() || null,
+      home_away: ha === "home" || ha === "away" ? (ha as "home" | "away") : null,
+      result,
+    };
+    const cr = cur.game.result;
+    const sameResult = result == null ? cr == null
+      : cr != null && cr.our_score === result.our_score && cr.their_score === result.their_score && cr.outcome === result.outcome && cr.decided_by === result.decided_by;
+    const metaChanged = meta.date !== cur.game.date || meta.opponent !== cur.game.opponent || meta.league !== (cur.game.league ?? null)
+      || meta.home_away !== (cur.game.home_away ?? null) || !sameResult;
 
-  async function saveAttendance(formData: FormData) {
-    "use server";
-    // 出席者のみ在籍マーカーで送られる(欠席=送られない=setAttendanceが外す)。在籍=出席で一本化。
-    const entries: { player_id: string }[] = [];
-    for (const [k, v] of formData.entries()) {
-      if (k.startsWith("att-") && v === "1") entries.push({ player_id: k.slice(4) });
-    }
     let q = "";
+    const created: string[] = []; // この保存で登録した助っ人(出欠の保存に失敗したら取り消す＝選手マスタに残さない)
+    let attDone = false;
     try {
-      await setAttendance(id, entries, { base_gen: pubGen });
+      if (attChanged) {
+        for (const nm of guestNames) {
+          const gp = await createGuestPlayer(nm);
+          created.push(gp.id);
+          entries.push({ player_id: gp.id });
+        }
+        await setAttendance(id, entries, { base_gen: pubGen });
+        attDone = true;
+      }
+      if (metaChanged) await upsertGameMeta({ ...meta, league: meta.league ?? "" }, { base_gen: attDone ? await publicGen(id) : pubGen });
     } catch (e) {
-      if (e instanceof GenConflictError) q = "?conflict=att"; // 軸2: 黙殺せず可視化
+      if (!attDone) for (const pid of created) await deletePlayer(pid);
+      if (e instanceof GenConflictError) q = "?conflict=1"; // 黙殺せず可視化
       else if (e instanceof Error) q = `?perr=${encodeURIComponent(e.message)}`; // 参照ガード(欠席にできない)等
       else throw e;
     }
@@ -96,7 +109,7 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
     redirect(`/admin/games/${id}${q}`);
   }
 
-  /** 参加者一覧の行操作(§9.6/§12): 削除/助っ人追加。すべて public 直コミット＋楽観ロック。 */
+  /** 参加者一覧の行操作(§9.6/§12): 削除。public 直コミット＋楽観ロック。(助っ人の追加は出欠の保存に含める) */
   async function participantAction(formData: FormData) {
     "use server";
     const act = String(formData.get("act") ?? "");
@@ -104,15 +117,6 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
     let q = "";
     try {
       if (act === "remove") await removeParticipant(id, pid, { base_gen: pubGen });
-      else if (act === "add-guest") {
-        // [§12 P1] 助っ人＝種別guestのマスタ選手。新規名前は createGuestPlayer で採番→player_id で参加者化する
-        //   (guest 名インラインの participant は作らない)。
-        const nm = String(formData.get("guest_name") ?? "").trim();
-        if (nm) {
-          const gp = await createGuestPlayer(nm);
-          await addParticipant(id, { player_id: gp.id }, { base_gen: pubGen });
-        }
-      }
     } catch (e) {
       if (e instanceof GenConflictError) q = `?perr=${encodeURIComponent(draftRaceMsg("参加者を変更"))}`;
       else if (e instanceof Error) q = `?perr=${encodeURIComponent(e.message)}`;
@@ -125,7 +129,7 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
   return (
     <div>
       {conflict && (
-        <p className="loss">{draftRaceMsg(conflict === "att" ? "出欠を保存" : "メタ情報を保存")}</p>
+        <p className="loss">{draftRaceMsg("試合情報・出欠を保存")}</p>
       )}
       {perr && <p className="loss">{perr}</p>}
       {unclear > 0 && (
@@ -133,37 +137,34 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
       )}
       {hasDraft && <DraftBlockNotice gameId={id} op="メタ・出欠を手修正" />}
 
-      <h2>試合情報</h2>
-      <DirtySourceForm action={saveMeta} className="adminform">
-        <label>日付<input type="date" name="date" defaultValue={g.date} required /></label>
-        <label>対戦相手<input name="opponent" defaultValue={g.opponent} required /></label>
-        <label>区分（リーグ）<input name="league" defaultValue={g.league ?? ""} placeholder="東葛Bリーグ 等" /></label>
-        <label>先後<select name="home_away" defaultValue={g.home_away ?? ""}>
-          <option value="away">先攻</option><option value="home">後攻</option><option value="">未定</option>
-        </select></label>
-        <ResultOverride
-          defaultOverride={r != null}
-          our={r ? r.our_score : ""}
-          their={r ? r.their_score : ""}
-          outcome={r?.outcome ?? "win"}
-          decidedBy={r?.decided_by ?? "regulation"}
-          disabled={hasDraft}
-        />
-        <div>
-          <button disabled={hasDraft} title={hasDraft ? draftBlockMsg("メタ情報を保存") : undefined}>メタ情報を保存</button>
-          {hasDraft && <span className="muted">　未確定の集計結果がある間は保存できません（上の案内参照）</span>}
-        </div>
-      </DirtySourceForm>
-
-      <h2>出欠</h2>
-      <p className="muted">出席＝この試合に参加 / 欠席＝不参加。名前をクリックで反対のグループへ移動して「出欠を保存」。助っ人は下の参加者一覧で追加します。</p>
-      <AttendanceGroups players={players} presentIds={presentRoster} action={saveAttendance} disabled={hasDraft} />
-      {hasDraft && <p className="muted">　未確定の集計結果がある間は保存できません（上の案内参照）。</p>}
+      <GameSetupForm
+        key={pubGen} // 保存に成功して公開版が進んだら作り直す(画面の状態を保存後の内容から始める)
+        action={saveAll}
+        players={players}
+        presentIds={presentRoster}
+        disabled={hasDraft}
+        meta={<>
+          <label>日付<input type="date" name="date" defaultValue={g.date} required /></label>
+          <label>対戦相手<input name="opponent" defaultValue={g.opponent} required /></label>
+          <label>区分（リーグ）<input name="league" defaultValue={g.league ?? ""} placeholder="東葛Bリーグ 等" /></label>
+          <label>先後<select name="home_away" defaultValue={g.home_away ?? ""}>
+            <option value="away">先攻</option><option value="home">後攻</option><option value="">未定</option>
+          </select></label>
+          <ResultOverride
+            defaultOverride={r != null}
+            our={r ? r.our_score : ""}
+            their={r ? r.their_score : ""}
+            outcome={r?.outcome ?? "win"}
+            decidedBy={r?.decided_by ?? "regulation"}
+            disabled={hasDraft}
+          />
+        </>}
+      />
 
       <h2>参加者一覧</h2>
       <p className="muted">この試合の人リスト（成績はここの参加者に紐づく）。削除は成績の参照が無い場合のみ可能です。シーズン集計から外すには選手の種別を助っ人にします（選手マスタ側で管理）。</p>
       {parts.length === 0 ? (
-        <p className="muted">参加者がいません（スタメン登録か出欠保存で作成されます）。</p>
+        <p className="muted">参加者がいません（出欠の保存で作成されます）。</p>
       ) : (
         <table>
           <thead><tr><th className="tl">名前</th><th>種別</th><th>出欠</th><th className="tl">操作</th></tr></thead>
@@ -187,10 +188,6 @@ export default async function GameEdit({ params, searchParams }: { params: Promi
           </tbody>
         </table>
       )}
-      <GuardedActionForm action={participantAction} className="adminform" style={{ marginTop: "0.5rem" }}>
-        <label>助っ人を追加<input name="guest_name" placeholder="名前" /></label>
-        <button name="act" value="add-guest" disabled={hasDraft}>追加（出場）</button>
-      </GuardedActionForm>
 
       <h2>危険な操作</h2>
       <p className="muted">試合の完全削除。版履歴・未確定の集計結果・入力ノートもすべて消え、元に戻せません。</p>

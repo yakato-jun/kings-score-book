@@ -116,10 +116,13 @@ export function paResultLabel(pa: {
   complete?: boolean;
   intentional?: boolean;
   runs?: { rbi: boolean }[];
-  fielding?: { hit_to?: string | null; hit_type?: string | null } | null;
+  fielding?: { hit_to?: string | null; hit_type?: string | null; errors?: { pos: string }[] | null } | null;
+  note?: string | null;
 }): { text: string; hit: boolean; rbi: boolean } {
   const rbi = (pa.runs ?? []).some((r) => r.rbi);
   if (pa.complete === false || pa.result === "INC" || !pa.result) return { text: "", hit: false, rbi: false };
+  // フリック入力の「その他」の打席(打撃妨害など。種類は決めつけず、特記で表す)
+  if (pa.note === "その他") return { text: "その他", hit: false, rbi };
   const pos = pa.fielding?.hit_to ? POS_ABBR[pa.fielding.hit_to] ?? "" : "";
   // 構造化フィールド(hit_to/hit_type)のみを読む。方向が無ければフル語へ救済(noteは見ない)。
   const base: { text: string; hit: boolean } = (() => {
@@ -133,7 +136,12 @@ export function paResultLabel(pa: {
       case "HBP": return { text: "死球", hit: false };
       case "SH": return { text: "犠打", hit: false };
       case "SF": return { text: "犠飛", hit: false };
-      case "E": return { text: pos ? `${pos}失` : "失策", hit: false };
+      case "E": {
+        // 失策した野手で出す(打球を処理した野手とは限らない。例: 投ゴロで、捕手が悪送球 → 捕失)。記録が無ければ打球の方向
+        const ep = pa.fielding?.errors?.[0]?.pos;
+        const who = (ep && POS_ABBR[String(ep)]) || pos;
+        return { text: who ? `${who}失` : "失策", hit: false };
+      }
       case "FC": return { text: pos ? `${pos}ゴロ` : "野選", hit: false };
       case "OUT": {
         const ht = pa.fielding?.hit_type ? HIT_TYPE[pa.fielding.hit_type] ?? "" : "";

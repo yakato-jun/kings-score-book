@@ -5,6 +5,6 @@ import { BASE_XY } from "@/lib/flick/geometry";
 import type { DraftKind, DraftOpt } from "@/lib/flick/model";
 import { FlickChip } from "./FlickChip";
 
-export function BatterChip({ label, onPick }: { label: string; onPick: (kind: DraftKind, opt: DraftOpt) => void }) {
-  return <FlickChip x={BASE_XY.H[0]} y={BASE_XY.H[1]} label={label} look="batter" def={BATTER} onPick={([k, o]) => onPick(k, o)} />;
+export function BatterChip({ label, onPick, dim }: { label: string; onPick: (kind: DraftKind, opt: DraftOpt) => void; dim?: boolean }) {
+  return <FlickChip x={BASE_XY.H[0]} y={BASE_XY.H[1]} label={label} look="batter" def={BATTER} dim={dim} onPick={([k, o]) => onPick(k, o)} />;
 }

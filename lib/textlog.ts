@@ -36,7 +36,7 @@ export function playLine(pa: PlateAppearance, startOuts: number): string {
 }
 
 const EVENT_LABEL: Record<string, string> = {
-  SB: "盗塁", CS: "盗塁死", PB: "捕逸", WP: "暴投", BK: "ボーク", PO: "牽制",
+  SB: "盗塁", CS: "盗塁死", PB: "捕逸", WP: "暴投", BK: "ボーク", PO: "牽制", OTHER: "その他",
 };
 const FROM_DESC: Record<string, string> = { "1": "一塁走者", "2": "二塁走者", "3": "三塁走者" };
 const TO_PHRASE: Record<string, string> = { "1": "一塁へ", "2": "二塁へ", "3": "三塁へ", home: "生還", out: "アウト" };
