@@ -1,0 +1,9 @@
+/* このタブではページ全体を画面の高さに収める(入力のフィールドを縦スクロールなしで出すため)。
+   body を縦並びにし、サイトのヘッダと試合編集の見出し・タブを除いた残りを、このタブの中身に割り振る */
+:global(body):has(.root) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+:global(body):has(.root) > :global(main) { flex: 1 1 auto; min-height: 0; width: 100%; padding-bottom: 0; display: flex; flex-direction: column; }
+:global(main) > div:has(> .root) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.root > :global(.tabnav) { margin-bottom: 8px; }
+/* タブの中身。入力は中で高さを割り振り、ほかの画面はここでスクロールする */
+.body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: auto; }

@@ -1,0 +1,7 @@
+.slot { position: absolute; transform: translate(-50%, -50%); z-index: 5; }
+.chip { font: inherit; color: #fff; font-weight: 700; white-space: nowrap; touch-action: none; border: 2px solid #fff; }
+.chip:disabled { opacity: 0.35; }
+.position { width: 40px; height: 40px; border-radius: 50%; background: #1e3a8a; font-size: 0.95rem; padding: 0; }
+.batter { padding: 5px 10px; border-radius: 10px; background: #0284c7; font-size: 0.8rem; }
+.runner { padding: 3px 8px; border-radius: 10px; background: #f97316; font-size: 0.78rem; }
+.pitch { padding: 6px 10px; border-radius: 10px; border-style: dashed; background: rgba(17, 24, 39, 0.7); font-size: 0.8rem; }

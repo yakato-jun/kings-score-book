@@ -1,0 +1,19 @@
+.wrap { padding-bottom: 16px; }
+.when { margin: 0 0 8px; font-size: 0.85rem; color: #374151; }
+.h { font-size: 0.95rem; margin: 12px 0 6px; }
+.row { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
+.ord { width: 1.8em; text-align: center; font-weight: 700; color: #6b7280; }
+.player { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 4px; }
+.pos { flex: 0 0 auto; width: 6.5em; font: inherit; padding: 6px 2px; }
+.icon { flex: 0 0 auto; width: 32px; height: 32px; font: inherit; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; }
+.add { font: inherit; margin: 4px 0; padding: 6px 12px; border: 1px dashed #9ca3af; border-radius: 6px; background: #f9fafb; }
+.problems { margin: 10px 0; padding-left: 1.2em; color: #b91c1c; font-size: 0.85rem; }
+.actions { display: flex; gap: 8px; margin-top: 10px; }
+.reset { font: inherit; padding: 10px 14px; border: 1px solid #9ca3af; border-radius: 6px; background: #fff; }
+.apply { flex: 1; font: inherit; padding: 10px; border: none; border-radius: 6px; background: #16a34a; color: #fff; font-weight: 700; }
+.apply:disabled, .reset:disabled { opacity: 0.45; }
+.history { font-size: 0.85rem; padding-left: 1.4em; }
+.sides { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-size: 0.9rem; }
+.sides label { display: inline-flex; align-items: center; gap: 4px; }
+.note { color: #6b7280; font-size: 0.8rem; }
+.warnings { margin: 10px 0; padding-left: 1.2em; color: #b45309; font-size: 0.85rem; }

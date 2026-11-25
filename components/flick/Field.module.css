@@ -1,0 +1,2 @@
+.field { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #4d8f4f; border-radius: 50% 50% 8px 8px / 30% 30% 8px 8px; user-select: none; -webkit-user-select: none; }
+.highlight { box-shadow: 0 0 0 3px #facc15 inset; }

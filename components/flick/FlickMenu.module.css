@@ -1,0 +1,10 @@
+.wrap { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 1000; }
+.fm { position: absolute; transform: translate(-50%, -50%); padding: 5px 6px; min-width: 44px; text-align: center; border-radius: 8px; background: rgba(17, 24, 39, 0.88); color: #fff; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.fm_up { left: 0; top: -50px; }
+.fm_down { left: 0; top: 50px; }
+.fm_left { left: -58px; top: 0; }
+.fm_right { left: 58px; top: 0; }
+.fmOn { background: #f97316; transform: translate(-50%, -50%) scale(1.15); }
+.bound { position: absolute; transform: translate(-50%, -50%); border: 2px dashed rgba(255, 255, 255, 0.9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.5); }
+.cancel .fm { opacity: 0.35; }
+.cancel .bound { border-color: #dc2626; }

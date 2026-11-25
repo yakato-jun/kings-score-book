@@ -17,6 +17,7 @@ export function GameTabs({ id }: { id: string }) {
   const tabs = [
     { href: base, label: "出欠" },
     { href: `${base}/note`, label: "AI入力" },
+    { href: `${base}/flick`, label: "フリック入力" },
     { href: `${base}/score`, label: "スコア入力" },
     { href: `${base}/history`, label: "版管理" },
   ];
@@ -34,7 +35,7 @@ export function GameTabs({ id }: { id: string }) {
         <Link
           key={t.href}
           href={t.href}
-          className={path === t.href ? "active" : ""}
+          className={path === t.href || (t.href !== base && path.startsWith(t.href + "/")) ? "active" : ""}
           onClick={(e) => onNav(e, t.href)}
         >
           {t.label}

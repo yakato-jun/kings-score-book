@@ -1,0 +1,4 @@
+/* 守備図(正方形)を残りの幅・高さの小さい方に合わせて収める */
+.fit { flex: 1 1 auto; min-height: 0; container-type: size; display: flex; justify-content: center; align-items: flex-start; }
+.fit > * { width: min(100cqw, 100cqh); }
+.empty { margin: 24px 8px; color: #374151; }

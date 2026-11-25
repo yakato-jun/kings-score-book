@@ -1,0 +1,5 @@
+.wrap { padding-bottom: 16px; }
+.counts { margin: 6px 0 10px; padding-left: 1.2em; font-size: 0.9rem; }
+.warn { margin: 6px 0; color: #b45309; font-size: 0.85rem; }
+.note { margin-top: 14px; font-size: 0.8rem; }
+.note pre { white-space: pre-wrap; word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 6px; max-height: 40vh; overflow: auto; }

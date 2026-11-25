@@ -1,0 +1,4 @@
+.slot { position: absolute; transform: translate(-50%, -50%); z-index: 5; }
+.pos { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #334155; color: #fff; font: inherit; font-size: 0.95rem; font-weight: 700; touch-action: none; }
+.on { background: #f97316; }
+.hint { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 8px; background: rgba(17, 24, 39, 0.8); color: #facc15; font-size: 0.72rem; font-weight: 700; white-space: nowrap; z-index: 4; pointer-events: none; }
