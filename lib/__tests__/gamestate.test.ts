@@ -19,6 +19,105 @@ describe("resolveBaserunningIds: runner_id 省略時は from塁の走者で確�
     const r = resolveBaserunningIds(start, p);
     expect(r.baserunning_during?.[0].runners?.[0].runner_id).toBe("P1");
   });
+  it("打席中に生還した走者と同じ塁から、打席後に別の走者が生還しても、得点者を取り違えない", () => {
+    // 満塁。捕逸で三塁走者P3が生還し、P2が三塁・P1が二塁へ。続く失策で、三塁にいるP2が生還し、P1が三塁へ。
+    // 打席後の「三塁から生還」は、打席中の出来事を反映した盤面の三塁走者(P2)。打席の開始時を基準にすると P3 を二重に数え P2 が消える。
+    const start = { first: "P1", second: "P2", third: "P3" };
+    const p = pa({
+      batter_id: "P4", result: "E",
+      baserunning_during: [{ event: "PB", runners: [{ from: "3", to: "home" }, { from: "2", to: "3" }, { from: "1", to: "2" }] as BaserunMove[] }],
+      baserunning_after: [{ from: "3", to: "home" }, { from: "2", to: "3" }] as BaserunMove[],
+    });
+    const r = resolveBaserunningIds(start, p);
+    expect(r.baserunning_during?.[0].runners?.map((m) => m.runner_id)).toEqual(["P3", "P2", "P1"]);
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P2", "P1"]);
+    expect(deriveRuns(start, r).map((x) => x.runner_id)).toEqual(["P3", "P2"]);
+  });
+  it("重盗のあとの安打: 進んだ先の塁から2人が生還する", () => {
+    // 一二塁。重盗で P2 が三塁・P1 が二塁へ。安打で「三塁から生還」「二塁から生還」＝ P2 と P1。
+    const start = { first: "P1", second: "P2", third: null };
+    const p = pa({
+      batter_id: "P3", result: "H1",
+      baserunning_during: [{ event: "SB", runners: [{ from: "2", to: "3" }, { from: "1", to: "2" }] as BaserunMove[] }],
+      baserunning_after: [{ from: "3", to: "home" }, { from: "2", to: "home" }] as BaserunMove[],
+    });
+    const r = resolveBaserunningIds(start, p);
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P2", "P1"]);
+    expect(deriveRuns(start, r).map((x) => x.runner_id).sort()).toEqual(["P1", "P2"]);
+  });
+  it("打席中の出来事が続くとき、それぞれの出来事の時点の盤面で読む(盗塁で三塁へ → 暴投で生還)", () => {
+    const start = { first: "P1", second: "P2", third: null };
+    const p = pa({
+      batter_id: "P3", result: "K",
+      baserunning_during: [
+        { event: "SB", runners: [{ from: "2", to: "3" }] as BaserunMove[] },
+        { event: "WP", runners: [{ from: "3", to: "home" }, { from: "1", to: "2" }] as BaserunMove[] },
+      ],
+    });
+    const r = resolveBaserunningIds(start, p);
+    expect(r.baserunning_during?.[1].runners?.map((m) => m.runner_id)).toEqual(["P2", "P1"]);
+  });
+});
+
+describe("resolveBaserunningIds: 四死球の打席後の移動(押し出しの言い直し・余分な進塁・余分な生還)", () => {
+  const loaded = { first: "P1", second: "P2", third: "P3" };
+  const walk = (after: Partial<BaserunMove>[], result: "BB" | "HBP" = "BB") => pa({ batter_id: "P4", result, baserunning_after: after as BaserunMove[] });
+  const ids = (start: Runners, p: ReturnType<typeof walk>) => resolveBaserunningIds(start, p).baserunning_after.map((m) => m.runner_id);
+
+  it("満塁の四球で押し出しを明記しても、走者を取り違えない(二塁→三塁は元の二塁走者)", () => {
+    const p = walk([{ from: "3", to: "home" }, { from: "2", to: "3" }, { from: "1", to: "2" }]);
+    const r = resolveBaserunningIds(loaded, p);
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P3", "P2", "P1"]);
+    expect(foldRunners(loaded, r)).toEqual({ first: "P4", second: "P1", third: "P2" }); // 誰も消えない
+    expect(deriveRuns(loaded, r).map((x) => x.runner_id)).toEqual(["P3"]); // 押し出しの1点だけ(二重に数えない)
+  });
+  it("押し出しの言い直しは、書かれた順番に関係なく同じ結果になる", () => {
+    expect(ids(loaded, walk([{ from: "1", to: "2" }, { from: "2", to: "3" }, { from: "3", to: "home" }]))).toEqual(["P1", "P2", "P3"]);
+  });
+  it("一塁走者だけの四球で「一塁→二塁」を明記: 元の一塁走者(打者ではない)", () => {
+    const start = { first: "P1", second: null, third: null };
+    const r = resolveBaserunningIds(start, walk([{ from: "1", to: "2" }]));
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P1"]);
+    expect(foldRunners(start, r)).toEqual({ first: "P4", second: "P1", third: null });
+  });
+  it("死球でも同じ", () => {
+    expect(ids(loaded, walk([{ from: "3", to: "home" }, { from: "2", to: "3" }, { from: "1", to: "2" }], "HBP"))).toEqual(["P3", "P2", "P1"]);
+  });
+  it("余分な生還: 押し出しで三塁に来た走者が、さらに生還する(同じ塁からの2人目は、いまの盤面の走者)", () => {
+    const p = walk([{ from: "3", to: "home" }, { from: "3", to: "home" }]);
+    const r = resolveBaserunningIds(loaded, p);
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P3", "P2"]);
+    expect(deriveRuns(loaded, r).map((x) => x.runner_id)).toEqual(["P3", "P2"]);
+    expect(foldRunners(loaded, r)).toEqual({ first: "P4", second: "P1", third: null });
+  });
+  it("余分な生還を、打席が始まった時点の塁で書いても同じ(二塁走者も生還)", () => {
+    const r = resolveBaserunningIds(loaded, walk([{ from: "3", to: "home" }, { from: "2", to: "home" }]));
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P3", "P2"]);
+    expect(deriveRuns(loaded, r).map((x) => x.runner_id)).toEqual(["P3", "P2"]);
+  });
+  it("余分な進塁: 一塁走者が四球のあいだに三塁まで進む", () => {
+    const start = { first: "P1", second: null, third: null };
+    const r = resolveBaserunningIds(start, walk([{ from: "1", to: "3" }]));
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P1"]);
+    expect(foldRunners(start, r)).toEqual({ first: "P4", second: null, third: "P1" });
+  });
+  it("押し出されない走者の生還(三塁走者だけ・送球がそれて生還)", () => {
+    const start = { first: null, second: null, third: "P3" };
+    const r = resolveBaserunningIds(start, walk([{ from: "3", to: "home" }]));
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P3"]);
+    expect(foldRunners(start, r)).toEqual({ first: "P4", second: null, third: null });
+  });
+  it("走者なしの四球で「一塁→二塁」: 一塁に出た打者の進塁", () => {
+    const r = resolveBaserunningIds(EMPTY, walk([{ from: "1", to: "2" }]));
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P4"]);
+    expect(foldRunners(EMPTY, r)).toEqual({ first: null, second: "P4", third: null });
+  });
+  it("押し出しの言い直しのあとに、押し出された走者がさらに進む(二塁に来た走者が三塁へ)", () => {
+    const start = { first: "P1", second: null, third: null };
+    const r = resolveBaserunningIds(start, walk([{ from: "1", to: "2" }, { from: "2", to: "3" }]));
+    expect(r.baserunning_after.map((m) => m.runner_id)).toEqual(["P1", "P1"]);
+    expect(foldRunners(start, r)).toEqual({ first: "P4", second: null, third: "P1" });
+  });
 });
 
 describe("走塁記録の契約: null走者の防波堤と from の unknown/batter 正規化", () => {

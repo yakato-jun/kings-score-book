@@ -364,12 +364,21 @@ const baseOccupant = (r: Runners, base?: string | null): string | null =>
 export function resolveBaserunningIds(start: Runners, pa: PlateAppearance, opts: { respectIds?: boolean } = {}): PlateAppearance {
   const start0 = applyPinch(start, pa); // 代走の走者置換(打席開始時)
   let r = start0;
-  // 得点(to:home)の走者は「開始時の走者を本塁に近い順」で割り当てる(打者は除く)。
+  // 得点(to:home)の走者は「局面の開始時の走者を本塁に近い順」で割り当てる(打者は除く)。
   // 強制進塁で打者が前に出て盤面がずれても、生還者は元の走者から正しく選ぶ(打者を誤って得点にしない)。
-  const queue = [start0.third, start0.second, start0.first].filter((id): id is string => !!id && id !== pa.batter_id);
+  // 局面=打席中の出来事1つずつ、と打席後。from の塁は「その局面が始まる時点の盤面」で読む。
+  //   打席の開始時だけを基準にすると、打席中に走者が動いた後の from を読み違える
+  //   (例: 捕逸で三塁走者Aが生還し二塁走者Bが三塁へ → 打席後の「三塁から生還」は B。開始時基準だと A を二重に数え B が消える)。
+  let snap = start0;
+  let queue: string[] = [];
+  const beginPhase = () => {
+    snap = r;
+    queue = [snap.third, snap.second, snap.first].filter((id): id is string => !!id && id !== pa.batter_id);
+  };
+  beginPhase();
   const takeScorer = (from?: string | null): string | null => {
-    const at = baseOccupant(start0, from);
-    if (at) { // from が示す開始塁の走者(打者本人＝内野安打等で本塁まで、はそのまま)
+    const at = baseOccupant(snap, from);
+    if (at) { // from が示す、局面の開始時の塁の走者(打者本人＝内野安打等で本塁まで、はそのまま)
       const i = queue.indexOf(at);
       if (i >= 0) queue.splice(i, 1);
       return at;
@@ -392,16 +401,43 @@ export function resolveBaserunningIds(start: Runners, pa: PlateAppearance, opts:
     r = applyMoves(r, [fixed]);
     return fixed;
   };
-  const during = (pa.baserunning_during ?? []).map((ev) => ({ ...ev, runners: (ev.runners ?? []).map(fix) }));
+  const during = (pa.baserunning_during ?? []).map((ev) => { beginPhase(); return { ...ev, runners: (ev.runners ?? []).map(fix) }; });
+  beginPhase(); // 打席後の移動は、打席中の出来事を反映した盤面を基準に読む
   const afterSrc = pa.baserunning_after ?? [];
   let after: BaserunMove[];
   if (pa.result === "HR") {
     r = EMPTY;
     after = afterSrc.map(fix);
   } else if (pa.result === "BB" || pa.result === "HBP") {
-    // 四死球分岐は不変(クラスタB1): 強制押し出しの後に after を並び順どおり解決する
+    // 四死球: 押し出し(強制進塁)をここで適用し、after を並び順どおり解決する。
+    // after には「押し出しの言い直し(三塁→本塁、二塁→三塁…)」も「その後の余分な進塁・生還(クラスタB1)」も来る。
+    // from の塁は、まず押し出し前の盤面の走者として読む(人もAIも「一塁走者が二塁へ」と打席が始まった時点の塁で言う)。
+    // その塁の走者をこの打席後の移動ですでに使っていれば、いまの盤面でその塁にいる走者として読む
+    //   (例: 押し出しで三塁に来た走者が、さらに生還 / 走者なしの四球で、一塁に出た打者が二塁へ)。
+    // 押し出し後の盤面だけで読むと、「二塁→三塁」が一塁から押し出された別の走者に当たり、元の二塁走者が消える。
+    const pre = r;
     r = applyForce(r, pa.batter_id);
-    after = afterSrc.map(fix);
+    const used = new Set<string>();
+    const pick = (from: string): string | null => {
+      const before = baseOccupant(pre, from);
+      if (before && !used.has(before)) return before;
+      return baseOccupant(r, from);
+    };
+    after = afterSrc.map((m) => {
+      const from = batterRef(m.from) || m.from === "unknown" ? null : m.from;
+      let id: string;
+      if (batterRef(m.from) || batterRef(m.runner_id)) id = pa.batter_id;
+      // §10.3 尊重ポリシー(スイープ専用)は fix() と同じ: 保存IDが盤面(または打者)に実在すれば上書きしない
+      else if (opts.respectIds && m.runner_id && (onBoard(r, m.runner_id) || m.runner_id === pa.batter_id)) id = m.runner_id;
+      else if (from) id = pick(from) ?? m.runner_id;
+      // from 不明の生還: 押し出し前の、本塁に近い走者から(従来どおり)
+      else if (m.to === "home") id = [pre.third, pre.second, pre.first].find((x): x is string => !!x && x !== pa.batter_id && !used.has(x)) ?? m.runner_id;
+      else id = m.runner_id;
+      if (id) used.add(id);
+      const fixed = { ...m, from, runner_id: id };
+      r = applyMoves(r, [fixed]);
+      return fixed;
+    });
   } else {
     // ★物理順(2026-08 修正): 先行走者のafterを先に解決 → 打者配置 → 打者自身のafterを解決。
     //   打者を先に置くと from塁の在塁者解決(baseOccupant)が打者を誤って掴んでいた(参照フレームずれ)。
