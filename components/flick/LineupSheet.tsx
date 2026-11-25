@@ -11,7 +11,7 @@ export function LineupSheet({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div className={s.sheet}>
       <div className={s.head}>
-        <b>交代・守備位置の変更</b>
+        <b>選手交代</b>
         <button type="button" className={s.btn} onClick={undo} disabled={!canUndo}>↶ 1つ戻す</button>
         <button type="button" className={`${s.btn} ${s.close}`} onClick={onClose}>入力に戻る</button>
       </div>

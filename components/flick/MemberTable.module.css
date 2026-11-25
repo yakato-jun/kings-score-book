@@ -1,0 +1,35 @@
+/* メンバー表: 縦1列。上から打順の順に読む */
+.wrap { font-size: 0.95rem; }
+.head { display: flex; align-items: center; gap: 10px; padding: 0 10px 4px; font-size: 0.72rem; font-weight: 700; color: #6b7280; }
+.rows { list-style: none; margin: 0; padding: 0; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; overflow: hidden; }
+.rows:empty { display: none; }
+.rows > li + li { border-top: 1px solid #e5e7eb; }
+.row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 10px; border: 0; background: none; font: inherit; color: #111827; text-align: left; }
+.on > .row { background: #dbeafe; }
+.ord { flex: 0 0 2em; text-align: center; font-weight: 700; color: #374151; font-variant-numeric: tabular-nums; }
+.posHead { flex: 0 0 2.2em; text-align: center; }
+.pos { flex: 0 0 2.2em; padding: 3px 0; border-radius: 6px; background: #1e3a8a; color: #fff; text-align: center; font-size: 0.88rem; font-weight: 700; }
+.posNone { background: #fde68a; color: #92400e; }
+.name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+/* 行の下に開く操作 */
+.panel { padding: 8px 10px 10px; background: #f1f5f9; border-top: 1px solid #bfdbfe; }
+.line { display: flex; align-items: center; gap: 8px; }
+.line + .line { margin-top: 6px; }
+.label { flex: 0 0 2.4em; font-size: 0.74rem; font-weight: 700; color: #6b7280; }
+.posbtns { flex: 1 1 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+.posbtn { height: 40px; padding: 0; font: inherit; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #1e3a8a; }
+.posOn { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.acts { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px; }
+.acts button { height: 38px; padding: 0 14px; font: inherit; font-size: 0.85rem; border: 1px solid #9ca3af; border-radius: 8px; background: #fff; color: #111827; white-space: nowrap; }
+.acts button:disabled { opacity: 0.4; }
+.acts .actOn { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.subs { margin-top: 8px; padding-top: 2px; border-top: 1px dashed #cbd5e1; }
+.sub { margin: 12px 0 5px; font-size: 0.78rem; font-weight: 700; color: #6b7280; }
+.subs .sub { margin-top: 8px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { height: 40px; padding: 0 14px; font: inherit; font-size: 0.9rem; border: 1px solid #bfdbfe; border-radius: 999px; background: #eff6ff; color: #1d4ed8; white-space: nowrap; }
+.guest { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+.pill small { margin-left: 4px; font-size: 0.66rem; }
+.none { color: #6b7280; font-size: 0.82rem; }
+.more { margin: 8px 0 6px; height: 36px; padding: 0 12px; font: inherit; font-size: 0.82rem; border: 1px dashed #9ca3af; border-radius: 8px; background: #fff; color: #374151; }
+.warn { margin: 8px 0 0; font-size: 0.82rem; color: #b45309; }

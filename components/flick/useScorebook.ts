@@ -10,7 +10,7 @@ import type { BaserunDuring, GameDoc } from "@/lib/types/v2";
 import { type Core } from "@/lib/flick/input";
 import { undoLast } from "@/lib/flick/undo";
 import { ownHalfOf } from "@/lib/flick/game";
-import { changeReason, pidOfMaster, rosterParticipant, type LineupVersion, type OrderEntry } from "@/lib/flick/lineup";
+import { changeReason, pidOfMaster, playerRemap, remapPA, reviseLineups, rosterParticipant, type LineupVersion, type OrderEntry } from "@/lib/flick/lineup";
 import {
   applyMoves, buildDuring, buildPA, duringToDraft, makeDraft, makeDuringDraft, paToDraft, withDuring,
   type Base, type Board, type Dest, type Draft, type DraftKind, type DraftOpt, type DuringEvent, type Sides,
@@ -46,6 +46,7 @@ type Action =
   | { type: "removeDuring" }
   | { type: "undo" }
   | { type: "setLineup"; entries: OrderEntry[] }
+  | { type: "reviseLineup"; index: number; entries: OrderEntry[] | null }
   | { type: "addRoster"; masterId: string }
   | { type: "setHomeAway"; homeAway: "home" | "away" };
 
@@ -157,6 +158,15 @@ export function useScorebook(initial: Core, toDocOf: (core: Core) => GameDoc, ba
         const prev = base.at(-1)?.entries ?? [];
         return { ...st, history: remember(st), lineups: [...base, { effective_from: ef, entries: a.entries, reason: changeReason(prev, a.entries) }] };
       }
+      case "reviseLineup": {
+        // 版の書き換え(スタメンの編集・過去の選手交代の編集と削除)。あとの版はかけ直し、入力済みの自軍の打席は、
+        // 打順の同じ位置にいる選手へ付け替える(打席は「打順の何番目が打ったか」で入れているため)
+        const lineups = reviseLineups(st.lineups, a.index, a.entries);
+        if (lineups === st.lineups) return st;
+        const own = ownHalfOf(st.homeAway);
+        const pas = st.pas.map((pa) => (pa.half === own ? remapPA(pa, playerRemap(st.lineups, lineups, pa)) : pa));
+        return { ...st, history: remember(st), lineups, pas };
+      }
       case "addRoster": // 下敷きの試合に既にいる選手は、その参加者をそのまま使う
         return st.participants.some((p) => p.id === pidOfMaster(st.participants, a.masterId)) ? st : { ...st, participants: [...st.participants, rosterParticipant(a.masterId)] };
       case "setHomeAway": // 先攻・後攻は、打席を入れる前だけ変えられる(表裏の意味が変わるため)
@@ -192,6 +202,8 @@ export function useScorebook(initial: Core, toDocOf: (core: Core) => GameDoc, ba
     removeDuring: () => dispatch({ type: "removeDuring" }),
     undo: () => dispatch({ type: "undo" }),
     setLineup: (entries: OrderEntry[]) => dispatch({ type: "setLineup", entries }),
+    /** オーダーの版を書き換える(index 0=スタメン。entries=null でその選手交代を消す) */
+    reviseLineup: (index: number, entries: OrderEntry[] | null) => dispatch({ type: "reviseLineup", index, entries }),
     addRoster: (masterId: string) => dispatch({ type: "addRoster", masterId }),
     setHomeAway: (homeAway: "home" | "away") => dispatch({ type: "setHomeAway", homeAway }),
   };
