@@ -9,7 +9,7 @@
  *  - 守備 = 自軍守備 half。刺殺=putout_position(無ければ sequence 最後) / 捕殺=assist_positions(無ければ最後以外) /
  *    失策=errors.pos / 三振→その回の捕手(snapshot pos2)に刺殺1 / 守備機会=刺殺+捕殺+失策。守備位置→選手は有効 snapshot で解決。
  *  - 参加 = attendance（打席数ではない）。
- *  ※勝利/敗北/セーブ は記録員判断（v2 doc に持たない）ため当エンジンは算出しない。
+ *  - 勝・敗・S・H = doc.pitching の decision(記録員判断)を数える。経過からの自動判定はしない。
  */
 import { normPos, normPosSeq, inferGroundOutSeq, outCredits } from "@/lib/fielding-pos";
 import type {
@@ -27,7 +27,7 @@ import type {
   GameBox,
   SeasonBox,
 } from "./types";
-import { resolveEr } from "./types";
+import { resolveEr, addDecision } from "./types";
 
 const COUNTS_AB = new Set<ResultCode>(["H", "H1", "H2", "H3", "HR", "OUT", "K", "FC", "E"]);
 const IS_HIT = new Set<ResultCode>(["H", "H1", "H2", "H3", "HR"]);
@@ -155,7 +155,7 @@ function bget(m: Accum<BattingLine>, pid: string): BattingLine {
 function pget(m: Accum<PitchingLine>, pid: string): PitchingLine {
   let x = m.get(pid);
   if (!x) {
-    x = { player_id: pid, scope: scopeOf(pid), g: 0, outs: 0, bf: 0, h: 0, hr: 0, k: 0, bb: 0, hbp: 0, r: 0, er: 0, wp: 0 };
+    x = { player_id: pid, scope: scopeOf(pid), g: 0, outs: 0, bf: 0, h: 0, hr: 0, k: 0, bb: 0, hbp: 0, r: 0, er: 0, wp: 0, w: 0, l: 0, sv: 0, hld: 0 };
     m.set(pid, x);
   }
   return x;
@@ -358,10 +358,11 @@ export function aggregateGame(doc: GameDoc): GameBox {
   for (const [pid, p] of pitching) p.er = resolveEr(erKnown.get(pid) ?? 0, erUnknown.has(pid));
 
   // 自責点は記録値を正本とする。doc.pitching が名指す投手は er を記録値へ(箱に line 無ければ生成＝箱落ち防止)。
-  //   [minor①] earned_runs=null=「人が自責不明と明示」＝er=null(表示「—」)で正本。resolveErの近似を上書きするが人の明示「不明」が勝つのが正。
+  //   earned_runs=null は「自責の記録値なし」＝経過から出した er のまま(判定だけ付けた投手の自責を変えない)。
   for (const rec of doc.pitching ?? []) {
     const p = pget(pitching, rec.pitcher_id);
-    p.er = rec.earned_runs; // number=確定自責 / null=不明の明示
+    if (rec.earned_runs != null) p.er = rec.earned_runs;
+    if (rec.decision) addDecision(p, rec.decision);
   }
 
   // tc と g(=1) を確定
@@ -383,6 +384,7 @@ function mergeBatting(into: BattingLine, x: BattingLine) {
 function mergePitching(into: PitchingLine, x: PitchingLine) {
   into.g += x.g; into.outs += x.outs; into.bf += x.bf; into.h += x.h; into.hr += x.hr;
   into.k += x.k; into.bb += x.bb; into.hbp += x.hbp; into.r += x.r; into.wp += x.wp;
+  into.w += x.w; into.l += x.l; into.sv += x.sv; into.hld += x.hld;
   // [クラスタA] er は null 安全に合算(どちらか不明なら合算も不明)。
   into.er = into.er == null || x.er == null ? null : into.er + x.er;
 }

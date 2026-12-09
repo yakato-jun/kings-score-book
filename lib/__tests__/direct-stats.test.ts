@@ -270,16 +270,16 @@ describe("クラスタA 自責点(er)の4分岐＝不明はnull(0/防御率0.00�
     expect(box.pitching.find((p) => p.player_id === "PP")?.er).toBe(1);
   });
 
-  it("[minor①] doc.pitching earned_runs:null(判定だけ・自責不明)は箱で er=null(防御率「—」)。近似(known)を上書きし人の明示「不明」が勝つ", () => {
-    // 失点は earned=true で自責1を導出可(近似known=1)だが、人が earned_runs:null で「不明」と明示→er=null が勝つ。
+  it("doc.pitching earned_runs:null(判定だけ・記録値なし)は自責を上書きしない＝経過から出した er のまま", () => {
+    // 失点は earned=true で自責1を導出可。判定だけ付けた記録(earned_runs:null)は自責を変えない。
     const box = aggregateGameP(awayDoc(
       [oppRun([{ runner_id: "o1", rbi: false, earned: true, cause: "hit" }])],
       { pitching: [{ pitcher_id: "pp", earned_runs: null, decision: "W" }] }
     ));
     const pp = box.pitching.find((p) => p.player_id === "PP")!;
-    expect(pp.r).toBe(1);     // 失点は計上
-    expect(pp.er).toBe(null); // 人の明示「不明」→er=null(表示「—」・近似1を上書き)
-    expect(era(pp)).toBe(null);
+    expect(pp.r).toBe(1);  // 失点は計上
+    expect(pp.er).toBe(1); // 経過から出した自責のまま
+    expect(pp.w).toBe(1);  // 判定は数える
   });
 
   it("分岐1(direct er明示)/分岐4b(断片r>0でer未記録)/分岐2b(断片r=0)", () => {
@@ -331,7 +331,7 @@ describe("V-G: 失点あるが自責点が genuine unknown な投手を要確認
     const flags = validateGame(awayDoc([oppRun([{ runner_id: null, rbi: false, earned: null, cause: "other" }])], { pitching: [{ pitcher_id: "pp", earned_runs: 0 }] }));
     expect(flags.some((f) => f.rule === "V-G")).toBe(false);
   });
-  it("[minor①] doc.pitching earned_runs:null(判定だけ・自責不明)の投手は r>0 なら V-G に surface(decision付きでも不明は隠さない)", () => {
+  it("doc.pitching earned_runs:null(判定だけ・記録値なし)の投手も、経過から自責が決まらず r>0 なら V-G に surface(decision付きでも不明は隠さない)", () => {
     const flags = validateGame(awayDoc([oppRun([{ runner_id: null, rbi: false, earned: null, cause: "other" }])], { pitching: [{ pitcher_id: "pp", earned_runs: null, decision: "L" }] }));
     expect(flags.some((f) => f.rule === "V-G" && f.detail.includes("pp"))).toBe(true);
   });

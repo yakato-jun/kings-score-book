@@ -245,9 +245,11 @@ export interface DirectBatting {
   pa?: number; ab?: number; r?: number; h?: number; b1?: number; b2?: number; b3?: number;
   hr?: number; rbi?: number; bb?: number; hbp?: number; k?: number; sh?: number; sf?: number; sb?: number;
 }
+/** 投手の勝敗判定(記録員判断)。W=勝 / L=敗 / S=セーブ / H=ホールド。1試合で1投手に1つ。 */
+export type PitchingDecision = "W" | "L" | "S" | "H";
 export interface DirectPitching {
   outs?: number; bf?: number; h?: number; hr?: number; k?: number; bb?: number; hbp?: number;
-  r?: number; er?: number; wp?: number; decision?: "W" | "L" | "S" | null;
+  r?: number; er?: number; wp?: number; decision?: PitchingDecision | null;
 }
 export interface DirectFielding {
   po?: number; a?: number; e?: number; tc?: number;
@@ -265,8 +267,8 @@ export interface DirectStatLine {
 /** 投手の記録員判断（自責点など）。OBR9.16の回再構成を伴うため集計で再計算せず記録値を正本にする。 */
 export interface PitchingRecord {
   pitcher_id: string;
-  earned_runs: number | null; // 自責点（明示・記録値）。null=decisionはあるが自責は不明（RunEvent.earned と同イディオム：値の不明をnullで第一級表現）
-  decision?: "W" | "L" | "S" | null; // [任意] 勝敗/セーブも記録員判断。将来拡張用
+  earned_runs: number | null; // 自責点（明示・記録値）。null=記録値なし＝経過から出した自責を使う（判定だけ付けた投手）
+  decision?: PitchingDecision | null; // [任意] 勝・敗・セーブ・ホールドも記録員判断
 }
 
 /** 履歴1版が記録した操作（監査・逆操作生成の補助。中抜き機構は依存しない＝任意） */

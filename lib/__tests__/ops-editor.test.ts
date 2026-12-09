@@ -487,7 +487,7 @@ describe("C-5 setPitchingRecords: doc.pitching の全置換(記録値)", () => {
     ).rejects.toThrow(/参加者に居ません/);
   });
 
-  it("[minor①] 判定=W & 自責null(不明)は保存でき勝ち投手が保持される(無警告消失しない)", async () => {
+  it("[minor①] 判定=W & 自責null(記録値なし)は保存でき勝ち投手が保持される(無警告消失しない)", async () => {
     seedWithParts("G20990245");
     await applyOps("G20990245", [{ type: "setPitchingRecords", records: [{ player: "PP", earned_runs: null, decision: "W" }] }]);
     expect(tip().pitching).toEqual([{ pitcher_id: "m9", earned_runs: null, decision: "W" }]); // W保持・er=不明(null)
@@ -497,7 +497,7 @@ describe("C-5 setPitchingRecords: doc.pitching の全置換(記録値)", () => {
     seedWithParts("G20990246");
     await expect(
       applyOps("G20990246", [{ type: "setPitchingRecords", records: [{ player: "PP", earned_runs: null }] }])
-    ).rejects.toThrow(/自責点も勝敗Sも無い/);
+    ).rejects.toThrow(/自責点も勝敗S\/Hも無い/);
   });
 
   it("[minor①] 不正型の earned_runs(数値でもnullでもない/負数)は従来どおり拒否", async () => {

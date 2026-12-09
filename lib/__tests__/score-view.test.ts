@@ -91,7 +91,7 @@ describe("buildPitcherRows: 登板投手＋投手記録の突合", () => {
     expect(rows[0].earned_runs).toBe(2);
     expect(rows[0].decision).toBe("W");
   });
-  it("[minor①] earned_runs:null(自責不明)でも decision(勝ち投手)は保持される＝行で W を落とさない", () => {
+  it("[minor①] earned_runs:null(自責の記録値なし)でも decision(勝ち投手)は保持される＝行で W を落とさない", () => {
     const d = doc({
       home_away: "away",
       plate_appearances: [pa({ inning: 1, half: "bottom", order: 1, batter_id: "o1", opponent_slot: 1, result: "OUT" })],

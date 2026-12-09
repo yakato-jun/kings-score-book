@@ -7,6 +7,7 @@
 import type {
   GameDoc, Half, PlateAppearance, ResultCode, Fielding, BaserunDuring, BaserunMove, Annotation,
   DirectBatting, DirectPitching, DirectFielding,
+  PitchingDecision,
 } from "@/lib/types/v2";
 import { derivePAStates, kingsBatHalf, deriveResponsiblePitchers } from "./gamestate";
 import { effectiveSnapshot, posMap } from "@/lib/agg";
@@ -164,7 +165,7 @@ export interface PitcherRowView {
   player_id: string;
   name: string;
   earned_runs: number | null;
-  decision: "W" | "L" | "S" | null;
+  decision: PitchingDecision | null;
 }
 
 /**
@@ -196,29 +197,29 @@ export function buildPitcherRows(doc: GameDoc, nameOf: (id: string) => string): 
 }
 
 /**
- * [クラスタA A3 / minor①] 投手記録フォームの行 → setPitchingRecords 入力(全置換)。
- *  自責(er)の空欄=不明→0埋め捏造をしない。ただし判定(decision)だけ付けた投手は落とさず earned_runs:null(不明)で残す
- *  (勝ち投手が無警告で消えるのを防ぐ。RunEvent.earned=null と同イディオム)。
+ * [クラスタA A3] 投手記録フォームの行 → setPitchingRecords 入力(全置換)。
+ *  自責(er)の空欄=記録値なし(経過から出した自責を使う)→0埋め捏造をしない。判定(decision)だけ付けた投手は落とさず
+ *  earned_runs:null(記録値なし)で残す(勝ち投手が無警告で消えるのを防ぐ。判定を付けても自責は変わらない)。
  *   - er非空 → earned_runs=Number(er)（er="0" は明示ゼロ＝0保持）。
- *   - er空欄 & decisionあり → earned_runs:null で残す（自責不明のまま勝敗Sを保持）。
+ *   - er空欄 & decisionあり → earned_runs:null で残す（自責は経過から出した値のまま判定を保持）。
  *   - er空欄 & decisionなし → 除外（記録すべき内容が無い）。er:0 を捏造せず全置換の巻き添えで他投手も壊さない。
  */
 export function pitchingRowsToRecords(
   rows: { player_id: string; er: string; decision?: string }[]
-): { player: string; earned_runs: number | null; decision?: "W" | "L" | "S" | null }[] {
+): { player: string; earned_runs: number | null; decision?: PitchingDecision | null }[] {
   return rows
     .filter((r) => r.er.trim() !== "" || !!r.decision) // er空欄でも decision があれば残す
     .map((r) => ({
       player: r.player_id,
-      earned_runs: r.er.trim() !== "" ? Number(r.er) : null, // 空欄=不明(null)。"0" は 0 保持
-      ...(r.decision ? { decision: r.decision as "W" | "L" | "S" } : { decision: null }),
+      earned_runs: r.er.trim() !== "" ? Number(r.er) : null, // 空欄=記録値なし(null)。"0" は 0 保持
+      ...(r.decision ? { decision: r.decision as PitchingDecision } : { decision: null }),
     }));
 }
 
-/** 投手記録フォームの1行(自責 er は空欄=不明を表す文字列・判定は ""=なし)。 */
+/** 投手記録フォームの1行(自責 er は空欄=記録値なしを表す文字列・判定は ""=なし)。 */
 interface PitcherFormRow { player_id: string; name: string; er: string; decision: string }
 
-/** 投手記録フォームの初期行(seed)。props(PitcherRowView[])→フォーム行。earned_runs:null は空欄("")＝不明。 */
+/** 投手記録フォームの初期行(seed)。props(PitcherRowView[])→フォーム行。earned_runs:null は空欄("")＝記録値なし。 */
 export function seedPitcherRows(pitchers: PitcherRowView[]): PitcherFormRow[] {
   return pitchers.map((p) => ({ player_id: p.player_id, name: p.name, er: p.earned_runs != null ? String(p.earned_runs) : "", decision: p.decision ?? "" }));
 }

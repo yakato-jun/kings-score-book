@@ -26,7 +26,8 @@ const BAT_COLS: Column[] = [
 ];
 const PIT_COLS: Column[] = [
   { key: "name", label: "選手", left: true },
-  { key: "g", label: "登板" }, { key: "ip", label: "投球回", format: "ip" }, { key: "bf", label: "対打者" },
+  { key: "g", label: "登板" }, { key: "w", label: "勝" }, { key: "l", label: "敗" }, { key: "sv", label: "S" }, { key: "hld", label: "H" },
+  { key: "ip", label: "投球回", format: "ip" }, { key: "bf", label: "対打者" },
   { key: "h", label: "被安打" }, { key: "hr", label: "被本" }, { key: "k", label: "奪三振" },
   { key: "bb", label: "与四球" }, { key: "hbp", label: "与死球" }, { key: "r", label: "失点" },
   { key: "er", label: "自責" }, { key: "era", label: "防御率", format: "fixed2" },
@@ -77,7 +78,7 @@ export default async function SeasonPage({
     avg: avg(b), obp: obp(b), slg: slg(b), ops: ops(b),
   }));
   const pitRows = s.pitching.filter((p) => !isGuest(p)).map((p) => ({
-    name: name(p.player_id), g: p.g, ip: p.outs, bf: p.bf, h: p.h, hr: p.hr, k: p.k,
+    name: name(p.player_id), g: p.g, w: p.w, l: p.l, sv: p.sv, hld: p.hld, ip: p.outs, bf: p.bf, h: p.h, hr: p.hr, k: p.k,
     // [クラスタA] er/防御率 は不明(null)を「—」で表示(0.00 の捏造をしない)。不明混在のシーズン合算も null→「—」。
     bb: p.bb, hbp: p.hbp, r: p.r, er: p.er ?? "—", era: era(p) ?? "—",
   }));

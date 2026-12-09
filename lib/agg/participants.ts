@@ -7,9 +7,9 @@
  * 旧 aggregateGame は移行検証(0差分)の基準として温存。Phase5 で消費側を本コードへ寄せ旧を撤去する。
  */
 import { normPos, normPosSeq, inferGroundOutSeq, outCredits } from "@/lib/fielding-pos";
-import type { GameDoc, Half, PlateAppearance, ParticipantLink, ResultCode, DirectBatting, DirectPitching, DirectFielding } from "@/lib/types/v2";
+import type { GameDoc, Half, PlateAppearance, ParticipantLink, ResultCode, DirectBatting, DirectPitching, DirectFielding, PitchingDecision } from "@/lib/types/v2";
 import type { BattingLine, PitchingLine, FieldingLine, AttendanceLine, GameBox, SeasonBox } from "./types";
-import { resolveEr } from "./types";
+import { resolveEr, addDecision } from "./types";
 import { outsMade, effectiveSnapshot, posMap, isDroppedK, droppedKCause } from "./index";
 import { deriveResponsiblePitchers } from "@/lib/ops/gamestate";
 
@@ -54,7 +54,7 @@ function bget(m: Accum<BattingLine>, rk: ResolvedKey): BattingLine {
 function pget(m: Accum<PitchingLine>, rk: ResolvedKey): PitchingLine {
   let x = m.get(rk.key);
   if (!x) {
-    x = { player_id: rk.key, scope: rk.scope, g: 0, outs: 0, bf: 0, h: 0, hr: 0, k: 0, bb: 0, hbp: 0, r: 0, er: 0, wp: 0 };
+    x = { player_id: rk.key, scope: rk.scope, g: 0, outs: 0, bf: 0, h: 0, hr: 0, k: 0, bb: 0, hbp: 0, r: 0, er: 0, wp: 0, w: 0, l: 0, sv: 0, hld: 0 };
     m.set(rk.key, x);
   }
   return x;
@@ -219,13 +219,27 @@ export function aggregateGameP(doc: GameDoc): GameBox {
   // [クラスタA] direct 加算まで済んだ時点で各投手行の er を最終決定(null=不明)。doc.pitching(明示)は次段で上書き。
   for (const [key, p] of pitching) p.er = resolveEr(erKnown.get(key) ?? 0, erUnknown.has(key));
 
-  // [§11 防御(d) / クラスタA A5 / minor①] 自責点は記録値を正本＝絶対に上書きしない。
-  //   doc.pitching が名指す投手は er を記録値へ。earned_runs=null は「人が自責不明と明示」＝er=null(表示「—」)で正本
-  //   （resolveEr の known/近似を上書きするが、人の明示「不明」が勝つのが正。捏造でなく不明の明示）。箱に line 無い投手も生成(明示erの箱落ち防止)。
+  // [§11 防御(d) / クラスタA A5] 自責点は記録値を正本＝絶対に上書きしない。
+  //   doc.pitching が名指す投手は er を記録値へ。earned_runs=null は「自責の記録値なし」＝経過から出した er のまま
+  //   （判定だけ付けた投手の自責を変えない）。箱に line 無い投手も生成(明示erの箱落ち防止)。
   for (const rec of doc.pitching ?? []) {
     const p = pget(pitching, resolve(rec.pitcher_id)); // 無ければ生成(A5)
-    p.er = rec.earned_runs; // number=確定自責 / null=不明の明示
+    if (rec.earned_runs != null) p.er = rec.earned_runs;
   }
+
+  // 勝・敗・S・H(記録員判断)。1試合で1投手に1つ。direct_stats と doc.pitching の両方にあれば doc.pitching を採る。
+  const decisions = new Map<string, { rk: ResolvedKey; d: PitchingDecision }>();
+  for (const ds of doc.direct_stats ?? []) {
+    if (!partIds.has(ds.participant_id) || !ds.pitching?.decision) continue;
+    const rk = resolve(ds.participant_id);
+    decisions.set(rk.key, { rk, d: ds.pitching.decision });
+  }
+  for (const rec of doc.pitching ?? []) {
+    if (!rec.decision) continue;
+    const rk = resolve(rec.pitcher_id);
+    decisions.set(rk.key, { rk, d: rec.decision });
+  }
+  for (const { rk, d } of decisions.values()) addDecision(pget(pitching, rk), d);
 
   // [§11 防御(b)] tc単独主張(po=a=e=0でtcだけ)を po+a+e=0 で握り潰さない。分解値と主張値の大きい方を採る。
   //   PA由来(tc=0開始→po+a+e)は Math.max(0, po+a+e)=po+a+e で不変(バイト一致)。
@@ -257,7 +271,7 @@ function directPitchingLine(rk: ResolvedKey, d: DirectPitching): PitchingLine {
     player_id: rk.key, scope: rk.scope, g: 0,
     outs: d.outs ?? 0, bf: d.bf ?? 0, h: d.h ?? 0, hr: d.hr ?? 0, k: d.k ?? 0, bb: d.bb ?? 0,
     // [クラスタA] er は d.er ?? 0 で潰さない＝None(不明)は erUnknown で追跡し、後段 resolveEr が最終決定する(ここは 0 プレースホルダで post-pass が上書き)。
-    hbp: d.hbp ?? 0, r: d.r ?? 0, er: 0, wp: d.wp ?? 0,
+    hbp: d.hbp ?? 0, r: d.r ?? 0, er: 0, wp: d.wp ?? 0, w: 0, l: 0, sv: 0, hld: 0, // 判定は後段でまとめて数える(二重計上しない)
   };
 }
 function directFieldingLine(rk: ResolvedKey, d: DirectFielding): FieldingLine {
@@ -272,6 +286,7 @@ function mergeBatting(into: BattingLine, x: BattingLine) {
 function mergePitching(into: PitchingLine, x: PitchingLine) {
   into.g += x.g; into.outs += x.outs; into.bf += x.bf; into.h += x.h; into.hr += x.hr;
   into.k += x.k; into.bb += x.bb; into.hbp += x.hbp; into.r += x.r; into.wp += x.wp;
+  into.w += x.w; into.l += x.l; into.sv += x.sv; into.hld += x.hld;
   // [クラスタA] er は null 安全に合算(どちらか不明なら合算も不明)。シーズン集計で不明混在→null(表示「—」)。
   into.er = into.er == null || x.er == null ? null : into.er + x.er;
 }

@@ -46,11 +46,11 @@ export function BoxScore({ doc, nameOf, seasonGames, isGuestRoster, gridHref }: 
     return p ? p.id : key;
   };
 
-  // 勝敗・セーブ: doc.pitching(記録員判断)の decision が正本。box行キーへ解決して投手表の名前横に併記する
+  // 勝敗・セーブ・ホールド: doc.pitching(記録員判断)の decision が正本。box行キーへ解決して投手表の名前横に併記する
   //   （doc.pitching が無い/decision 無しは従来どおり何も出さない。表示のみで集計・保存は触らない）。
   const decisionMark = new Map<string, string>();
   for (const rec of doc.pitching ?? []) {
-    if (rec.decision) decisionMark.set(boxKeyOf(rec.pitcher_id), { W: "勝", L: "敗", S: "S" }[rec.decision]);
+    if (rec.decision) decisionMark.set(boxKeyOf(rec.pitcher_id), { W: "勝", L: "敗", S: "S", H: "H" }[rec.decision]);
   }
 
   // 完全ラインアップ(打順チェーン+投手+代打/代走の役割)

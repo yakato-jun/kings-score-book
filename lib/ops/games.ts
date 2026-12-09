@@ -18,6 +18,7 @@ import type {
   ResultCode, Fielding, RunEvent, BaserunMove, BaserunDuring, Annotation, PositionId,
   LineupSnapshot, LineupEntry, RosterEntry, Participant, PitchingRecord, Runners, RunOverride,
   DirectStatLine, DirectBatting, DirectPitching, DirectFielding,
+  PitchingDecision,
 } from "@/lib/types/v2";
 
 // ===== 新規試合IDの採番 =====
@@ -587,11 +588,11 @@ export interface ChangeOrderInput {
   timing: OpTiming;
 }
 
-/** [C-5] 投手記録(投手別の自責点・勝敗S)。doc.pitching の全置換。player=参加者ID or マスタID。 */
+/** [C-5] 投手記録(投手別の自責点・勝敗S/H)。doc.pitching の全置換。player=参加者ID or マスタID。 */
 export interface PitchingRecordInput {
   player: string;
-  earned_runs: number | null; // null=自責不明（decisionだけ付けたい投手＝勝敗Sを保持し er は不明のまま。RunEvent.earned と同イディオム）
-  decision?: "W" | "L" | "S" | null;
+  earned_runs: number | null; // null=自責の記録値なし（decisionだけ付けたい投手。自責は経過から出した値のまま）
+  decision?: PitchingDecision | null;
 }
 
 /** 守備位置変更(delta)。1人ぶん＝対象選手(player_id か from_position で特定)を to_position へ。 */
@@ -981,10 +982,10 @@ function reduceSetPitchingRecords(doc: GameDoc, records: PitchingRecordInput[]):
     if (!parts.some((p) => p.id === pid)) throw new Error(`投手記録: 「${r.player}」はこの試合の参加者に居ません(登板した投手は出欠/交代で先に参加者にしてください)`);
     if (seen.has(pid)) throw new Error("投手記録: 同じ投手が複数行あります");
     seen.add(pid);
-    // [クラスタA minor①] earned_runs は number(0以上) か null(不明)。null=自責不明を第一級表現(勝敗Sだけ付けたい投手を落とさない)。
+    // earned_runs は number(0以上) か null(記録値なし＝経過から出した自責を使う。判定だけ付けたい投手を落とさない)。
     //   ただし自責も勝敗Sも無い空record は意味が無いので従来どおり拒否。
-    if (r.earned_runs !== null && (typeof r.earned_runs !== "number" || r.earned_runs < 0)) throw new Error("投手記録: 自責点は0以上の数値または不明(null)が必要です");
-    if (r.earned_runs === null && r.decision == null) throw new Error("投手記録: 自責点も勝敗Sも無い記録は作れません");
+    if (r.earned_runs !== null && (typeof r.earned_runs !== "number" || r.earned_runs < 0)) throw new Error("投手記録: 自責点は0以上の数値または空欄(null)が必要です");
+    if (r.earned_runs === null && r.decision == null) throw new Error("投手記録: 自責点も勝敗S/Hも無い記録は作れません");
     return { pitcher_id: pid, earned_runs: r.earned_runs, ...(r.decision !== undefined ? { decision: r.decision } : {}) };
   });
   return { ...doc, pitching };

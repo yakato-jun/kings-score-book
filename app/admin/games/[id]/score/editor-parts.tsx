@@ -25,7 +25,7 @@ const ERR_TYPE: [string, string][] = [["fielding", "捕球"], ["throwing", "送�
 const MOVE_FROM: [string, string][] = [["", "（不明）"], ["1", "一塁"], ["2", "二塁"], ["3", "三塁"]];
 const MOVE_TO: [string, string][] = [["1", "一塁へ"], ["2", "二塁へ"], ["3", "三塁へ"], ["home", "生還"], ["out", "アウト"]];
 const DURING_EVENT: [string, string][] = [["SB", "盗塁"], ["CS", "盗塁死"], ["WP", "暴投"], ["PB", "捕逸"], ["PO", "牽制"], ["BK", "ボーク"]];
-const DECISION: [string, string][] = [["", "なし"], ["W", "勝"], ["L", "敗"], ["S", "S"]];
+const DECISION: [string, string][] = [["", "なし"], ["W", "勝"], ["L", "敗"], ["S", "S"], ["H", "H"]];
 
 /**
  * [§9 二軸・身元非追跡] 相手攻撃halfの攻撃側スロット(打者/走者/代走)候補。
@@ -656,7 +656,7 @@ export function PitchingRecords({ pitchers, post, busy }: { pitchers: PitcherRow
   const [seededKey, setSeededKey] = useState(key);
   if (seededKey !== key) { setSeededKey(key); setRows(seedPitcherRows(pitchers)); }
   function save() {
-    // [クラスタA A3 / minor①] 自責の空欄=不明→0埋めしない。判定だけ付けた投手は earned_runs:null(不明)で残す＝
+    // [クラスタA A3] 自責の空欄=記録値なし(経過から出した自責を使う)→0埋めしない。判定だけ付けた投手は earned_runs:null で残す＝
     //   勝ち投手を落とさない(無警告消失を防ぐ)。er:0 を捏造せず全置換の巻き添えで他投手も壊さない。純関数は score-view で単体検証。
     post({ type: "setPitchingRecords", records: pitchingRowsToRecords(rows) });
   }
@@ -666,11 +666,11 @@ export function PitchingRecords({ pitchers, post, busy }: { pitchers: PitcherRow
       {rows.map((r, i) => (
         <div key={r.player_id} className="sc-row">
           <span style={{ minWidth: "7em" }}>{r.name}</span>
-          <label>自責 <input type="number" min={0} value={r.er} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, er: e.target.value } : x)))} style={{ width: "3.5em" }} placeholder="—" /></label>
+          <label>自責 <input type="number" min={0} value={r.er} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, er: e.target.value } : x)))} style={{ width: "3.5em" }} placeholder="計算" /></label>
           <label>判定 <Sel value={r.decision} onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, decision: v } : x)))} opts={DECISION} /></label>
         </div>
       ))}
-      <div className="sc-row"><button disabled={busy} onClick={save}>投手記録を保存</button><span className="muted">※ 自責点の正本はここ。空欄＝不明（0にはしない・防御率は「—」表示）。判定だけ付けて自責空欄でも保存可＝勝敗Sは保持されます。</span></div>
+      <div className="sc-row"><button disabled={busy} onClick={save}>投手記録を保存</button><span className="muted">※ 自責点を入れるとそれが正本になります。空欄なら打席の記録から計算した自責点を使います。判定（勝・敗・S・H）だけ付けても自責点は変わりません。</span></div>
     </div>
   );
 }

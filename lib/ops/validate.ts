@@ -196,7 +196,7 @@ export function validateGame(doc: GameDoc, nameOf?: (id: string) => string): Gam
         if (!known.has(rec.pitcher_id)) {
           if (!resolvedAt("R7")) flags.push({ ...at, rule: "R7", detail: `投手記録の投手「${nm(rec.pitcher_id)}」がこの試合の参加者に居ません` });
         } else if (rec.earned_runs != null && rec.earned_runs > (attributed.get(rec.pitcher_id) ?? 0)) {
-          // [minor①] earned_runs=null(自責不明)は帰属失点との突合対象外＝不明に超過チェックはしない。
+          // earned_runs=null(記録値なし＝経過から出した自責を使う)は帰属失点との突合対象外。
           if (!resolvedAt("R8")) flags.push({ ...at, rule: "R8", detail: `投手「${nm(rec.pitcher_id)}」の自責点(${rec.earned_runs})が帰属失点(${attributed.get(rec.pitcher_id) ?? 0})を超えています` });
         }
       }
@@ -234,8 +234,8 @@ export function validateGame(doc: GameDoc, nameOf?: (id: string) => string): Gam
         if (dp.er != null) directErKnown.add(ds.participant_id);
         else if ((dp.r ?? 0) > 0) { unknownEr.add(ds.participant_id); attrR.set(ds.participant_id, (attrR.get(ds.participant_id) ?? 0) + (dp.r ?? 0)); }
       }
-      // [minor①] earned_runs が number の投手のみ「明示」＝V-G対象外。earned_runs:null(判定だけ・自責不明)は明示ではないので
-      //   r>0 なら V-G に surface する(不明をsurfaceするのがコンセプト整合。decision付きでも不明は隠さない)。
+      // earned_runs が number の投手のみ「明示」＝V-G対象外。earned_runs:null(判定だけ・記録値なし)は明示ではないので
+      //   経過から自責が決まらず r>0 なら V-G に surface する(decision付きでも不明は隠さない)。
       const docErKnown = new Set((doc.pitching ?? []).filter((r) => r.earned_runs != null).map((r) => r.pitcher_id));
       const genuine = [...unknownEr].filter((id) => !docErKnown.has(id) && !directErKnown.has(id) && (attrR.get(id) ?? 0) > 0).sort();
       if (genuine.length) {

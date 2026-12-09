@@ -1,4 +1,5 @@
 /** 集計結果の型。各 line は「1選手・1試合」または「1選手・シーズン合計」。 */
+import type { PitchingDecision } from "../types/v2";
 
 export interface BattingLine {
   player_id: string;
@@ -37,6 +38,10 @@ export interface PitchingLine {
   r: number;        // 失点
   er: number | null; // 自責点。[クラスタA] null=不明(人未明示 かつ 導出でも決められない＝r>0だが自責判定不能=走者不明得点/純断片)
   wp: number;       // 暴投
+  w: number;        // 勝利(記録員判断 decision=W の数)
+  l: number;        // 敗北(decision=L)
+  sv: number;       // セーブ(decision=S)
+  hld: number;      // ホールド(decision=H)
 }
 
 export interface FieldingLine {
@@ -93,15 +98,22 @@ export function slg(b: BattingLine): number {
 export function ops(b: BattingLine): number {
   return obp(b) + slg(b);
 }
-/** 防御率（9イニング換算 = 自責*27/アウト数）。[クラスタA] er=不明(null) または アウト0 は null を返す＝表示側で「—」。 */
+/** 勝・敗・S・H の判定1つを投手行へ数える。 */
+export function addDecision(p: PitchingLine, d: PitchingDecision): void {
+  if (d === "W") p.w += 1;
+  else if (d === "L") p.l += 1;
+  else if (d === "S") p.sv += 1;
+  else if (d === "H") p.hld += 1;
+}
+/** 防御率（7イニング換算 = 自責*21/アウト数）。[クラスタA] er=不明(null) または アウト0 は null を返す＝表示側で「—」。 */
 export function era(p: PitchingLine): number | null {
   if (p.er == null || !p.outs) return null;
-  return (p.er * 27) / p.outs;
+  return (p.er * 21) / p.outs;
 }
 
 /**
  * [クラスタA] 自責点(er)の最終決定。null=不明。
- *  - override(doc.pitching.earned_runs 明示)があれば正本＝そのまま(絶対に上書きしない)。
+ *  - override(doc.pitching.earned_runs が数値)があれば正本＝そのまま(絶対に上書きしない)。null は記録値なし。
  *  - 不明な寄与(earned=null の得点 / 断片で r>0 だが er 未記録)が1つでもあれば er=null(不明)。
  *  - それ以外は確定した自責の合算(known)。r=0 も known=0 で 0(自明clear)。
  */
